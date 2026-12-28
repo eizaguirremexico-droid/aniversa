@@ -5,12 +5,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IntervalEditor, PackEditor, PillEditor, TimeEditor } from '../editors';
 import { PACKS, type Settings, cycleDay, fmtTime } from '../pack';
 import { type Link, pairEnabled } from '../pair';
+import { InstallSteps } from '../Guide';
 import { PairPanel } from '../PairPanel';
+import { inBrowser } from '../web';
 import { color, space } from '../theme';
 import { Press, Sheet, Txt, ui } from '../ui';
 
-type Key = 'time' | 'interval' | 'pack' | 'pill' | 'pair';
-const TITLES: Record<Key, string> = { time: 'Hora de la pastilla', interval: 'Insistir cada…', pack: 'Tipo de blíster', pill: 'Pastilla de hoy', pair: 'Tu pareja' };
+type Key = 'time' | 'interval' | 'pack' | 'pill' | 'pair' | 'add';
+const TITLES: Record<Key, string> = { time: 'Hora de la pastilla', interval: 'Insistir cada…', pack: 'Tipo de blíster', pill: 'Pastilla de hoy', pair: 'Tu pareja', add: 'Agregar a tu teléfono' };
 
 export function SettingsScreen({ settings: s, today, notifOk, onNotif, onTest, onSave, link, onLink }: { link: Link | null; onLink: (l: Link | null) => Promise<void>; settings: Settings; today: string; notifOk: boolean; onNotif: () => void; onTest: () => Promise<string>; onSave: (s: Settings) => void }) {
   const top = useSafeAreaInsets().top;
@@ -47,16 +49,23 @@ export function SettingsScreen({ settings: s, today, notifOk, onNotif, onTest, o
         <Row label="Enviar uno de prueba" value={sent} sep onPress={async () => { setSent(await onTest()); setTimeout(() => setSent(''), 6000); }} />
       </Group>
 
+      {inBrowser && (
+        <Group title="App">
+          <Row label="Agregar a tu teléfono" value="" onPress={() => setOpen('add')} />
+        </Group>
+      )}
+
       <Txt v="small" c={color.muted} center style={{ paddingHorizontal: space.lg }}>
         Esta app solo es un recordatorio y no sustituye la orientación médica. Si olvidas una pastilla, sigue el instructivo de tu anticonceptivo o consulta a tu médico.
       </Txt>
 
-      <Sheet visible={!!open} title={open ? TITLES[open] : ''} onClose={() => setOpen(null)} action={open === 'pair' ? 'Cerrar' : 'Listo'}>
+      <Sheet visible={!!open} title={open ? TITLES[open] : ''} onClose={() => setOpen(null)} action={open === 'pair' || open === 'add' ? 'Cerrar' : 'Listo'}>
         {open === 'time' && <TimeEditor {...ed} />}
         {open === 'interval' && <IntervalEditor {...ed} />}
         {open === 'pack' && <PackEditor {...ed} />}
         {open === 'pill' && <PillEditor {...ed} />}
         {open === 'pair' && <PairPanel settings={s} link={link} onLink={onLink} bare />}
+        {open === 'add' && <InstallSteps bare />}
       </Sheet>
     </ScrollView>
   );

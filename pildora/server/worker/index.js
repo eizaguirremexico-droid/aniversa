@@ -10,7 +10,7 @@ const BATCH = 20; // cada tanda manda como mucho 40 avisos
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
-    if (url.pathname !== '/api') return file(url.pathname, req);
+    if (url.pathname !== '/api') return carried(url) ?? file(url.pathname, req);
     const hub = env.HUB.get(env.HUB.idFromName('hub'));
     if (req.method === 'GET') return json({ key: await hub.key() });
     if (req.method !== 'POST') return json({ error: 'datos' }, 405);
@@ -21,6 +21,20 @@ export default {
     return json(out, status);
   },
 };
+/**
+ * iPhone: el ícono de inicio abre la dirección que diga el manifiesto, así que
+ * con `?c=` se entrega uno que ya lleva las respuestas de la configuración.
+ */
+function carried(url) {
+  const c = url.searchParams.get('c');
+  if (!c || !/^[a-z0-9.-]{1,60}$/.test(c)) return null;
+  const f = { '/': '/index.html', '/manifest.webmanifest': '/manifest.webmanifest' }[url.pathname];
+  if (!f) return null;
+  const text = new TextDecoder().decode(site[f].body);
+  const out = f === '/index.html' ? text.replace('/manifest.webmanifest', `/manifest.webmanifest?c=${c}`) : text.replace('"start_url": "/"', `"start_url": "/?c=${c}"`);
+  return new Response(out, { headers: { 'Content-Type': site[f].type, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' } });
+}
+
 function file(path, req) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return new Response(null, { status: 405 });
   const f = Object.hasOwn(site, path) ? site[path] : /\.\w+$/.test(path) ? null : site['/index.html'];

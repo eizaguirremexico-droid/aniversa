@@ -66,7 +66,7 @@ Con `EXPO_PUBLIC_PAREJA_URL=demo` el servidor se simula en el navegador y una ba
 
 ## Webapp
 
-Un navegador no puede programar recordatorios, así que los manda el servidor: a la hora, y luego cada tantos minutos hasta medianoche o hasta que cualquiera de los dos sube la foto. En iPhone los avisos solo existen si la app se agrega a la pantalla de inicio; por eso en Safari se muestra primero esa explicación (`src/screens/Install.tsx`).
+Un navegador no puede programar recordatorios, así que los manda el servidor: a la hora, y luego cada tantos minutos hasta medianoche o hasta que cualquiera de los dos sube la foto. En iPhone los avisos solo existen si la app se agrega a la pantalla de inicio; por eso el último paso de la configuración en Safari es ese tutorial (`src/Guide.tsx`). Lo guardado en Safari no pasa a la app de inicio, así que las respuestas viajan en la dirección del ícono (`?c=`, solo hora y blíster) y la app instalada retoma en la invitación. En Android y computadora el tutorial aparece al terminar y se puede saltar.
 
 - `src/web.ts`: permiso, suscripción a los avisos y fotos (en IndexedDB). `public/`: página, manifiesto, íconos y `sw.js`, que muestra los avisos y permite abrir sin internet.
 - `server/worker/`: versión para Cloudflare. Un Durable Object guarda todo y se despierta a la hora de cada aviso. Crea solo sus llaves para avisos; borrarlo obliga a todos a volver a suscribirse.

@@ -1,6 +1,7 @@
 // Lo que la versión web necesita del navegador: instalarse, pedir permiso,
 // suscribirse a los avisos y guardar las fotos. En la app instalada no se usa.
 import { Platform } from 'react-native';
+import { PACK_ORDER, type Settings } from './pack';
 import { apiKey, pairDemo, pairEnabled } from './pair';
 
 /** Webapp de verdad: los recordatorios los manda el servidor. */
@@ -9,8 +10,41 @@ export const webApp = Platform.OS === 'web' && pairEnabled && !pairDemo;
 const g = globalThis as any;
 const iOS = webApp && (/iPhone|iPad|iPod/.test(g.navigator.userAgent) || (/Mac/.test(g.navigator.userAgent) && g.navigator.maxTouchPoints > 1));
 const standalone = webApp && (g.navigator.standalone === true || g.matchMedia?.('(display-mode: standalone)').matches);
-/** En iPhone los avisos solo existen si la app está en la pantalla de inicio. */
-export const mustInstall = iOS && !standalone;
+const android = webApp && /Android/.test(g.navigator.userAgent);
+export const device = iOS ? 'ios' : android ? 'android' : 'otro';
+export const phoneBrowser = iOS || android;
+/** Abierta en el navegador, sin agregar a inicio. */
+export const inBrowser = webApp && !standalone;
+/** En iPhone los avisos solo existen desde la pantalla de inicio. */
+export const iosBrowser = iOS && !standalone;
+
+// En iPhone, lo guardado en Safari no pasa a la app de inicio. Las respuestas
+// viajan en la dirección que abre el ícono (`?c=`): solo hora y blíster, nunca
+// llaves ni nombres, porque esa dirección se podría compartir.
+export const carry = (s: Settings | 'pareja') => {
+  const c = s === 'pareja' ? s : [s.hour, s.minute, s.intervalMin, PACK_ORDER.indexOf(s.pack), s.packStart].join('.');
+  g.location.replace(`/?c=${c}`);
+};
+export const carried: Partial<Settings> | 'pareja' | null = (() => {
+  const c = webApp ? new URLSearchParams(g.location.search).get('c') : null;
+  if (!c) return null;
+  if (c === 'pareja') return c;
+  const m = c.match(/^(\d{1,2})\.(\d{1,2})\.(\d{1,3})\.([0-3])\.(\d{4}-\d{2}-\d{2})$/);
+  if (!m || +m[1] > 23 || +m[2] > 59 || +m[3] < 1 || +m[3] > 240 || Number.isNaN(Date.parse(m[5]))) return null;
+  return { hour: +m[1], minute: +m[2], intervalMin: +m[3], pack: PACK_ORDER[+m[4]], packStart: m[5] };
+})();
+
+// Android ofrece instalar con un botón propio, si el navegador lo permite.
+let offer: any = null;
+const watchers = new Set<() => void>();
+if (webApp) {
+  const set = (e: any) => { offer = e; watchers.forEach((f) => f()); };
+  g.addEventListener('beforeinstallprompt', (e: any) => { e.preventDefault(); set(e); });
+  g.addEventListener('appinstalled', () => set(null));
+}
+export const canInstall = () => !!offer;
+export const installNow = () => { offer?.prompt(); offer = null; watchers.forEach((f) => f()); };
+export const onInstall = (f: () => void) => { watchers.add(f); return () => { watchers.delete(f); }; };
 
 if (webApp && 'serviceWorker' in g.navigator) {
   g.navigator.serviceWorker.register('/sw.js').catch(() => {});

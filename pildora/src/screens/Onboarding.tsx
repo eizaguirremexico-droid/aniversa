@@ -8,7 +8,8 @@ import { type Link, pairEnabled } from '../pair';
 import { PairPanel, Quiet } from '../PairPanel';
 import { color, maxWidth, mood, radius, space } from '../theme';
 import { Backdrop, Button, IconBtn, Rise, Txt, ui } from '../ui';
-import { askNotify, webApp } from '../web';
+import { InstallSteps } from '../Guide';
+import { askNotify, carried, carry, iosBrowser, webApp } from '../web';
 import { Join } from './Partner';
 
 const STEPS = [
@@ -16,17 +17,34 @@ const STEPS = [
   { title: '¿Cómo es tu blíster?', sub: 'Para saber qué días toca pastilla, placebo o descanso.', Editor: PackEditor },
   { title: '¿Qué pastilla te toca hoy?', sub: 'Así el blíster de la app queda igual al tuyo.', Editor: PillEditor },
   { title: 'Si no hay foto, insisto cada…', sub: 'La única forma de apagar los avisos es la foto del blíster.', Editor: IntervalEditor },
-  ...(pairEnabled ? [{ title: '¿Quieres que tu pareja te acompañe?', sub: 'Es opcional. También puedes invitarla después, en Ajustes.', Editor: null }] : []),
+  // En Safari el último paso es agregarla a inicio; la invitación se hace ya dentro de la app.
+  ...(iosBrowser ? [{ title: 'Ponme en tu inicio', sub: 'Solo desde ahí puedo avisarte de tu pastilla.', Editor: null }] : pairEnabled ? [{ title: '¿Quieres que tu pareja te acompañe?', sub: 'Es opcional. También puedes invitarla después, en Ajustes.', Editor: null }] : []),
 ];
 
 /** Bienvenida + una pregunta por pantalla. */
 export function Onboarding({ initial, today, link, onLink, onDone }: { initial: Settings; today: string; link: Link | null; onLink: (l: Link | null) => Promise<void>; onDone: (s: Settings) => void }) {
   const insets = useSafeAreaInsets();
-  const [i, setI] = useState(-1);
-  const [d, setD] = useState(initial);
+  const answers = carried && carried !== 'pareja' ? carried : null;
+  const [i, setI] = useState(answers ? STEPS.length - 1 : -1);
+  const [d, setD] = useState({ ...initial, ...answers });
   const invited = link?.role === 'owner' && !!link.code;
-  const [joining, setJoining] = useState(false);
+  const [joining, setJoining] = useState(carried === 'pareja');
 
+  if (joining && iosBrowser) {
+    return (
+      <View style={{ flex: 1, paddingTop: insets.top }}>
+        <Backdrop />
+        <View style={o.top}><IconBtn name="arrow-back" size={40} onPress={() => setJoining(false)} /></View>
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[ui.page, { paddingTop: space.md, paddingBottom: space.xxl }]}>
+          <Rise from={22}>
+            <Txt v="h1">Primero, ponme en tu inicio</Txt>
+            <Txt v="body" c={color.muted} style={{ marginTop: space.xs }}>Solo desde ahí puedo avisarte de la pastilla de tu pareja.</Txt>
+          </Rise>
+          <Rise delay={90} from={30}><InstallSteps partner /></Rise>
+        </ScrollView>
+      </View>
+    );
+  }
   if (joining) return <Join onBack={() => setJoining(false)} onLink={onLink} />;
 
   if (i < 0) {
@@ -45,7 +63,7 @@ export function Onboarding({ initial, today, link, onLink, onDone }: { initial: 
         <Rise delay={280} from={30} style={o.inner}>
           <Button label="Empezar" onPress={() => setI(0)} />
           <Txt v="small" c={color.muted} center style={{ marginTop: space.md }}>Son cuatro preguntas. Tus fotos no salen del teléfono.</Txt>
-          {pairEnabled && <Quiet testID="have-code" label="Tengo un código" onPress={() => setJoining(true)} />}
+          {pairEnabled && <Quiet testID="have-code" label="Tengo un código" onPress={() => (iosBrowser ? carry('pareja') : setJoining(true))} />}
         </Rise>
       </View>
     );
@@ -69,20 +87,21 @@ export function Onboarding({ initial, today, link, onLink, onDone }: { initial: 
           <Txt v="body" c={color.muted} style={{ marginTop: -space.sm, marginBottom: space.xs }}>{sub}</Txt>
         </Rise>
         <Rise key={`e${i}`} delay={90} from={30} style={{ gap: space.md }}>
-          {Editor ? <Editor value={d} today={today} onChange={(patch) => setD({ ...d, ...patch })} /> : <PairPanel settings={d} link={link} onLink={onLink} />}
+          {Editor ? <Editor value={d} today={today} onChange={(patch) => setD({ ...d, ...patch })} /> : iosBrowser ? <InstallSteps /> : <PairPanel settings={d} link={link} onLink={onLink} />}
         </Rise>
       </ScrollView>
-      <View style={[o.footer, { paddingBottom: insets.bottom + space.md }]}>
+      {!(last && iosBrowser) && <View style={[o.footer, { paddingBottom: insets.bottom + space.md }]}>
         <Button
           label={!last ? 'Continuar' : !Editor && !invited ? 'Seguir sin invitar' : 'Activar recordatorios'}
           tone={!Editor && !invited ? 'ghost' : 'ink'}
           onPress={async () => {
+            if (iosBrowser && i === STEPS.length - 2) return carry(d);
             if (!last) return setI(i + 1);
             if (webApp) await askNotify();
             onDone({ ...d, configured: true, since: today });
           }}
         />
-      </View>
+      </View>}
     </View>
   );
 }

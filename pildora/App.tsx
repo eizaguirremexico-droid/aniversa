@@ -3,7 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, AppState, Image, Linking, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { askNotify, blocked, mustInstall, webApp } from './src/web';
+import { askNotify, blocked, inBrowser, webApp } from './src/web';
 import { cancelAll, ensurePermission, onNotice, pushToken, reschedule, schedulePartner, testNotification } from './src/notify';
 import { ON_TIME, PACKS, type Records, type Settings, addDays, cycleDay, dayKey, delayMin, fmtDay, fmtDur, fmtLong, fmtTime, kindOf, nextPillDay } from './src/pack';
 import { type Link, dueAt, fetchOwner, isGone, newOwner, ownerCell, ownerDay, pairDemo, pairMessage, syncOwner, takeFor, testPush } from './src/pair';
@@ -11,7 +11,7 @@ import { Calendar } from './src/screens/Calendar';
 import { Capture } from './src/screens/Capture';
 import { Home, moodOf, streakOf } from './src/screens/Home';
 import { Onboarding } from './src/screens/Onboarding';
-import { Install } from './src/screens/Install';
+import { Guide } from './src/Guide';
 import { PartnerHome } from './src/screens/Partner';
 import { SettingsScreen } from './src/screens/Settings';
 import { dropPhoto, keepPhoto, loadAll, photoUri, pickPhone, saveLink, saveRecords, saveSettings } from './src/store';
@@ -26,7 +26,7 @@ const TABS: { key: Tab; label: string; icon: IconName }[] = [
 ];
 
 export default function App() {
-  return <SafeAreaProvider>{mustInstall ? <Install /> : pairDemo ? <Demo /> : <Main />}</SafeAreaProvider>;
+  return <SafeAreaProvider>{pairDemo ? <Demo /> : <Main />}</SafeAreaProvider>;
 }
 
 /** Solo en la demostración: cambia entre los dos teléfonos. */
@@ -65,6 +65,7 @@ function Main() {
   const [stale, setStale] = useState(false);
   const linkRef = useRef<Link | null>(null);
   const staleRef = useRef(false);
+  const [guide, setGuide] = useState(false);
   staleRef.current = stale;
 
   const setLink = useCallback(async (l: Link | null) => {
@@ -205,6 +206,9 @@ function Main() {
   }, [tab, slide]);
 
   if (!settings) return <View style={{ flex: 1, backgroundColor: color.paper }} />;
+  if (guide && (settings.configured || link?.role === 'partner')) {
+    return <><StatusBar style="dark" /><Guide partner={link?.role === 'partner'} onClose={() => setGuide(false)} /></>;
+  }
   if (link?.role === 'partner') {
     const o = link.owner;
     const day = ownerDay(o, now);
@@ -240,7 +244,7 @@ function Main() {
     return (
       <>
         <StatusBar style="dark" />
-        <Onboarding initial={settings} today={today} link={link} onLink={async (l) => { await setLink(l); if (l?.role === 'partner') await sync(settings, records); }} onDone={updateSettings} />
+        <Onboarding initial={settings} today={today} link={link} onLink={async (l) => { await setLink(l); if (l?.role === 'partner') { setGuide(inBrowser); await sync(settings, records); } }} onDone={(s) => { setGuide(inBrowser); updateSettings(s); }} />
       </>
     );
   }
