@@ -49,6 +49,7 @@ export const pairMessage = (e: unknown) => {
   if (code === 'codigo') return 'Ese código no existe, ya se usó o caducó. Pide uno nuevo.';
   if (code === 'propio') return 'Ese es tu propio código. Escribe el que te mandó tu pareja.';
   if (code === 'espera') return 'Fueron demasiados intentos. Espera 10 minutos.';
+  if (code === 'momento') return 'Van muchas pruebas seguidas. Espera un minuto.';
   if (code === 'sin-permiso') return 'Primero activa los avisos.';
   if (code === 'red') return 'No hay conexión. Revisa tu internet e inténtalo otra vez.';
   return 'Algo falló. Inténtalo otra vez.';

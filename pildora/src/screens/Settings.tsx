@@ -6,7 +6,7 @@ import { IntervalEditor, PackEditor, PillEditor, TimeEditor } from '../editors';
 import { PACKS, type Settings, cycleDay, fmtTime } from '../pack';
 import { type Link, pairEnabled } from '../pair';
 import { InstallSteps } from '../Guide';
-import { PairPanel } from '../PairPanel';
+import { PairPanel, useTest } from '../PairPanel';
 import { webApp } from '../web';
 import { color, space } from '../theme';
 import { Press, Sheet, Txt, ui } from '../ui';
@@ -17,7 +17,7 @@ const TITLES: Record<Key, string> = { time: 'Hora de la pastilla', interval: 'In
 export function SettingsScreen({ settings: s, today, notifOk, onNotif, onTest, onSave, link, onLink, onJoin }: { onJoin: () => void; link: Link | null; onLink: (l: Link | null) => Promise<void>; settings: Settings; today: string; notifOk: boolean; onNotif: () => void; onTest: () => Promise<string>; onSave: (s: Settings) => void }) {
   const top = useSafeAreaInsets().top;
   const [open, setOpen] = useState<Key | null>(null);
-  const [sent, setSent] = useState('');
+  const [sent, tryPush] = useTest(onTest);
   const ed = { value: s, today, onChange: (patch: Partial<Settings>) => onSave({ ...s, ...patch }) };
 
   return (
@@ -47,7 +47,7 @@ export function SettingsScreen({ settings: s, today, notifOk, onNotif, onTest, o
 
       <Group title="Avisos">
         <Row label="Permiso" value={notifOk ? 'Activado' : 'Apagado'} onPress={onNotif} />
-        <Row label="Probar avisos" value={sent} sep onPress={async () => { setSent(await onTest()); setTimeout(() => setSent(''), 6000); }} />
+        <Row label="Probar avisos" value={sent} sep onPress={tryPush} />
       </Group>
 
       {webApp && (

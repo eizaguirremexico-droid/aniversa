@@ -221,7 +221,7 @@ export function createHandler({ store, push, wake = () => {} }) {
       const mine = b.role === 'partner' ? 'p' : 'o';
       const me = await auth(mine, b);
       const other = await read(`${mine === 'p' ? 'o' : 'p'}:${b.id}`);
-      await limit(`test:${b.id}`, 10);
+      await limit(`test:${mine}:${b.id}`, 15, 60, 'momento'); // cada quien su cuenta: las pruebas de uno no bloquean al otro
       if (!me.push) throw new Fail(409, 'sin-permiso');
       try { await push(me.push, { title: '💊 Prueba', body: 'Así se verán tus recordatorios.' }); } catch { throw new Fail(502, 'aviso'); }
       if (!other) return { other: null };
@@ -231,8 +231,8 @@ export function createHandler({ store, push, wake = () => {} }) {
     },
   };
 
-  const limit = async (k, max) => {
-    if ((await store.incr(`r:${k}`, 600)) > max) throw new Fail(429, 'espera');
+  const limit = async (k, max, ttl = 600, code = 'espera') => {
+    if ((await store.incr(`r:${k}`, ttl)) > max) throw new Fail(429, code);
   };
 
   const plan = async (id, now = Date.now()) => {

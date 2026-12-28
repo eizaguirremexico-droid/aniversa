@@ -205,6 +205,17 @@ test('web: la prueba llega a los dos, la pida quien la pida', async () => {
   }
 });
 
+test('web: las pruebas de uno no bloquean las del otro', async () => {
+  const { h } = clock();
+  await h({ op: 'create', ...KEY, push: WEB('ella'), schedule: web() });
+  const [, i] = await h({ op: 'invite', ...KEY, name: 'Ana' });
+  const [, b] = await h({ op: 'join', code: i.code, name: 'Luis', push: WEB('el') });
+  let last;
+  for (let n = 0; n < 16; n++) last = await h({ op: 'test', role: 'owner', ...KEY });
+  assert.equal(last[1].error, 'momento');
+  assert.equal((await h({ op: 'test', role: 'partner', id: b.id, token: b.token }))[0], 200);
+});
+
 test('web: pasar de principal a acompañante apaga sus recordatorios', async () => {
   const { h, at } = clock();
   const ANA = { id: 'd'.repeat(32), token: 'e'.repeat(64) };

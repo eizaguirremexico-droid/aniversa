@@ -1,7 +1,7 @@
 // Invitar, ver el código y dejar de compartir. Se usa en la configuración
 // inicial y en Ajustes.
 import { Ionicons } from '@expo/vector-icons';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Share, StyleSheet, TextInput, View } from 'react-native';
 import { pushToken } from './notify';
 import { type Settings } from './pack';
@@ -111,6 +111,22 @@ export function PairPanel({ settings, link, onLink, bare }: { settings: Settings
 }
 
 export const Busy = () => <View style={{ height: 60, justifyContent: 'center' }}><ActivityIndicator color={color.ink} /></View>;
+
+/** Botón de prueba: dice que está enviando y no manda otra mientras tanto. */
+export function useTest(send: () => Promise<string>): [string, () => Promise<void>] {
+  const [label, setLabel] = useState('');
+  const busy = useRef(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  return [label, async () => {
+    if (busy.current) return;
+    busy.current = true;
+    clearTimeout(timer.current);
+    setLabel('Enviando…');
+    try { setLabel(await send()); } finally { busy.current = false; }
+    timer.current = setTimeout(() => setLabel(''), 6000);
+  }];
+}
 
 export function Quiet({ label, onPress, testID }: { label: string; onPress: () => void; testID?: string }) {
   return (
