@@ -44,11 +44,6 @@ los que faltaban hoy y se reprograman para el siguiente día de toma
 - `src/notify.ts` — permisos y programación con expo-notifications
 - `src/store.ts` — ajustes, registros y fotos en el teléfono
 
-## Renders 3D
+## Diseño
 
-Las piezas visuales (blíster, pastillas, reloj, campana, check, luna, cápsulas e ícono) están modeladas y renderizadas en Blender con Cycles. El script es `art/render.py` y las imágenes quedan en `assets/3d/`.
-
-```bash
-pip install bpy
-python art/render.py <carpeta-de-salida> [nombre ...]   # sin nombres renderiza todo
-```
+La app gira alrededor de Pili, una cápsula con cara que avisa, insiste y celebra (`src/Mascot.tsx`, dibujada en SVG, con una expresión por estado del día). El resto la acompaña: color plano por estado, botones con relieve que se hunden al tocarlos y tipografía redonda (Fredoka y Nunito). Los tokens están en `src/theme.ts`.

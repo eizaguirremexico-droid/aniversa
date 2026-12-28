@@ -96,6 +96,6 @@ export const delayMin = (r: DoseRecord, s: Settings) => {
 };
 /** A tiempo = hasta 30 minutos después de la hora. */
 export const ON_TIME = 30;
-export const fmtDur = (min: number) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${min % 60} min`);
+export const fmtDur = (min: number) => (min < 60 ? `${min} min` : min % 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${Math.floor(min / 60)} h`);
 export const fmtDurShort = (min: number) => (min < 60 ? `${min}m` : `${Math.floor(min / 60)}h ${String(min % 60).padStart(2, '0')}m`);
 export const MONTHS = MON_LONG;

@@ -1,64 +1,61 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// Sistema de diseño "Blíster"
+// Sistema de diseño "Pili"
 //
-// Idea: farmacia pop. Bloques de color plano, tinta casi negra, tipografía
-// gruesa y formas de pastilla. El color no decora: dice en qué estado está el
-// día (lila = falta tiempo, coral = ya es hora, lima = tomada, miel = descanso).
-// Todo componente toma sus valores de aquí; no hay colores ni tamaños sueltos.
+// La app tiene un personaje, Pili, que avisa, insiste y celebra. Todo lo demás
+// la acompaña: color plano por estado del día, piezas con relieve que se hunden
+// al tocarlas, contornos de tinta y tipografía redonda.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const color = {
-  ink: '#1D1128', // texto y acción principal
-  paper: '#FFF7EC', // fondo
+  ink: '#2B2118', // texto y contornos
+  paper: '#FFF8EE', // fondo
   card: '#FFFFFF',
-  fill: '#F5EBDC', // superficies hundidas, chips
-  line: '#EBDFCF',
-  muted: '#75687F', // texto secundario
-  faint: '#B9AEC0', // texto deshabilitado
-  foil: '#D6DAE5', // aluminio del blíster
-  foilDeep: '#9AA1B5',
-  foilLight: '#F1F3F8',
-  placebo: '#3FB984',
-  placeboBand: '#FFB48A',
+  fill: '#F4EADB', // superficies hundidas
+  line: '#E7DAC6', // bordes de tarjetas
+  muted: '#6B5E50', // texto secundario
+  faint: '#A89A88', // texto terciario, íconos inactivos
+  accent: '#C2410C', // texto de alerta
+  ok: '#1F8A4C',
+  primary: '#FF8A1F', // acción principal: el naranja del blíster
+  primaryLip: '#D9650A',
+  placebo: '#3DBE7B',
+  foil: '#DDE2EA', // aluminio del blíster
+  foilDeep: '#AEB6C4',
 } as const;
 
-/** Colores por estado del día. `bg` fondo, `soft` superficies, `deep` texto/íconos sobre soft. */
+/** Colores por estado del día. `bg` fondo, `soft` superficie, `deep` texto sobre papel. */
 export const mood = {
-  wait: { bg: '#CDBBFF', soft: '#E8DFFF', deep: '#5235C9' },
-  due: { bg: '#FF6A45', soft: '#FFDDD2', deep: '#B5300F' },
-  done: { bg: '#B8F070', soft: '#E3F9C6', deep: '#2F7512' },
-  rest: { bg: '#FFD470', soft: '#FFEFC6', deep: '#8A5A00' },
+  wait: { bg: '#8ED8F8', soft: '#DDF3FD', deep: '#0E6E99' },
+  due: { bg: '#FF6B3D', soft: '#FFE1D6', deep: '#C2410C' },
+  done: { bg: '#5FD39A', soft: '#DCF5E8', deep: '#1F8A4C' },
+  rest: { bg: '#C9C4F5', soft: '#ECEAFC', deep: '#4B3FB3' },
 } as const;
 export type MoodName = keyof typeof mood;
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24, xxxl: 32 } as const;
-export const radius = { sm: 12, md: 20, lg: 28, xl: 40, pill: 999 } as const;
+export const radius = { sm: 10, md: 16, lg: 20, xl: 28, pill: 999 } as const;
 
-const display = 'BricolageGrotesque_800ExtraBold';
-const heading = 'BricolageGrotesque_700Bold';
-const body = 'DMSans_500Medium';
-const semi = 'DMSans_600SemiBold';
-const bold = 'DMSans_700Bold';
+const display = 'Fredoka_700Bold';
+const heading = 'Fredoka_600SemiBold';
+const body = 'Nunito_600SemiBold';
+const bold = 'Nunito_800ExtraBold';
+const black = 'Nunito_900Black';
+const nums = ['tabular-nums' as const];
 
-/** Escala tipográfica. Bricolage para lo que se lee de lejos, DM Sans para lo demás. */
 export const type = {
-  mega: { fontFamily: display, fontSize: 76, lineHeight: 74, letterSpacing: -3.5 },
-  display: { fontFamily: display, fontSize: 42, lineHeight: 42, letterSpacing: -1.6 },
-  h1: { fontFamily: display, fontSize: 32, lineHeight: 34, letterSpacing: -1 },
-  h2: { fontFamily: heading, fontSize: 22, lineHeight: 26, letterSpacing: -0.4 },
-  title: { fontFamily: bold, fontSize: 16, lineHeight: 21 },
-  body: { fontFamily: body, fontSize: 15, lineHeight: 21 },
+  mega: { fontFamily: display, fontSize: 72, lineHeight: 76, letterSpacing: -1, fontVariant: nums },
+  display: { fontFamily: display, fontSize: 32, lineHeight: 36 },
+  h1: { fontFamily: display, fontSize: 28, lineHeight: 33 },
+  h2: { fontFamily: heading, fontSize: 21, lineHeight: 26 },
+  title: { fontFamily: bold, fontSize: 16, lineHeight: 22 },
+  body: { fontFamily: body, fontSize: 16, lineHeight: 23 },
   small: { fontFamily: body, fontSize: 13, lineHeight: 18 },
-  label: { fontFamily: bold, fontSize: 12, lineHeight: 15, letterSpacing: 1, textTransform: 'uppercase' as const },
-  button: { fontFamily: bold, fontSize: 17, lineHeight: 22 },
-  chip: { fontFamily: semi, fontSize: 13, lineHeight: 17 },
+  label: { fontFamily: bold, fontSize: 13, lineHeight: 18 },
+  button: { fontFamily: black, fontSize: 16, lineHeight: 20, letterSpacing: 0.8, textTransform: 'uppercase' as const },
+  chip: { fontFamily: bold, fontSize: 14, lineHeight: 19, fontVariant: nums },
 } as const;
 export type TypeName = keyof typeof type;
 
-export const shadow = {
-  card: { shadowColor: color.ink, shadowOpacity: 0.07, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 3 },
-  float: { shadowColor: color.ink, shadowOpacity: 0.22, shadowRadius: 22, shadowOffset: { width: 0, height: 12 }, elevation: 10 },
-} as const;
-
-export const fonts = { display, heading, body, semi, bold };
+export const shadow = { card: {}, float: {} } as const;
+export const fonts = { display, heading, body, bold, black };
 export const maxWidth = 560;

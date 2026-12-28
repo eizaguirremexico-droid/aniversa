@@ -22,7 +22,7 @@ export function TimeEditor({ value: v, onChange }: P) {
       <View style={[ui.row, { gap: space.sm }]}>
         {PRESETS.map((p) => (
           <Press key={p.label} onPress={() => onChange({ hour: p.hour, minute: 0 })} style={[e.tile, on(p.hour) && e.tileOn]}>
-            <Ionicons name={p.icon} size={24} color={on(p.hour) ? mood.rest.bg : color.ink} />
+            <Ionicons name={p.icon} size={24} color={on(p.hour) ? '#FFC93C' : color.ink} />
             <Txt v="title" c={on(p.hour) ? color.paper : color.ink}>{p.label}</Txt>
           </Press>
         ))}
@@ -56,7 +56,7 @@ export function PackEditor({ value: v, onChange }: P) {
               {Array.from({ length: CYCLE }, (_, i) => {
                 const placebo = i >= p.active && i < p.active + p.placebo;
                 const rest = i >= p.active + p.placebo;
-                return <View key={i} style={[e.dot, { backgroundColor: rest ? 'transparent' : placebo ? color.placebo : on ? color.paper : color.foilDeep }, rest && { borderWidth: 1, borderColor: on ? color.muted : color.faint }]} />;
+                return <View key={i} style={[e.dot, { backgroundColor: rest ? 'transparent' : placebo ? color.placebo : on ? color.paper : color.faint }, rest && { borderWidth: 1, borderColor: on ? color.muted : color.faint }]} />;
               })}
             </View>
             <View style={{ flex: 1 }}>

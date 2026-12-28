@@ -5,7 +5,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Image, Linking, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { art } from '../art';
+import { Mascot, Say } from '../Mascot';
 import { color, maxWidth, mood, radius, space } from '../theme';
 import { Button, Chip, IconBtn, Press, Txt, haptic, nativeDriver, ui } from '../ui';
 
@@ -132,38 +132,26 @@ export function Capture(p: P) {
   );
 }
 
-const PIECES = Array.from({ length: 18 }, (_, i) => ({
-  left: `${(i * 37 + 11) % 100}%` as const,
-  delay: (i * 90) % 700,
-  rot: (i * 47) % 360,
-  img: art.capsules[i % 3],
-  w: 44 + (i % 3) * 22,
-}));
-
+/** Pili celebra y la racha crece. */
 function Celebrate({ streak, nextLabel, onClose }: { streak: number; nextLabel: string; onClose: () => void }) {
   const pop = useRef(new Animated.Value(0)).current;
-  const fall = useRef(PIECES.map(() => new Animated.Value(0))).current;
   useEffect(() => {
-    Animated.spring(pop, { toValue: 1, useNativeDriver: nativeDriver, bounciness: 14, speed: 8 }).start();
-    fall.forEach((v, i) => Animated.timing(v, { toValue: 1, duration: 1900, delay: PIECES[i].delay, easing: Easing.in(Easing.quad), useNativeDriver: nativeDriver }).start());
-    const t = setTimeout(onClose, 3200);
-    return () => clearTimeout(t);
+    haptic.win();
+    Animated.spring(pop, { toValue: 1, useNativeDriver: nativeDriver, bounciness: 14, speed: 10 }).start();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <Pressable style={[c.party, { backgroundColor: mood.done.bg }]} onPress={onClose}>
-      {PIECES.map((pc, i) => (
-        <Animated.Image key={i} source={pc.img} style={{
-          position: 'absolute', top: -90, left: pc.left, width: pc.w, height: pc.w,
-          transform: [{ translateY: fall[i].interpolate({ inputRange: [0, 1], outputRange: [0, 1050] }) }, { rotate: fall[i].interpolate({ inputRange: [0, 1], outputRange: [`${pc.rot}deg`, `${pc.rot + 220}deg`] }) }],
-        }} />
-      ))}
-      <Animated.Image source={art.mood.done} style={[c.badge, { transform: [{ scale: pop }] }]} />
-      <Txt v="mega" center style={{ marginTop: space.sm }}>¡Listo!</Txt>
-      <Txt v="h2" center style={{ marginTop: space.sm }}>{streak === 1 ? '1 día seguido' : `${streak} días seguidos`}</Txt>
-      <Txt v="body" center style={{ opacity: 0.75, marginTop: space.sm, paddingHorizontal: space.xxxl }}>Avisos apagados. Nos vemos {nextLabel}.</Txt>
-      <View style={{ marginTop: space.xxl }}><Chip label="Toca para cerrar" bg="rgba(29,17,40,0.1)" /></View>
-    </Pressable>
+    <View style={c.party}>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch' }}>
+        <Say tail="bottom"><Txt v="title" center>¡Eso! Ya me callo hasta {nextLabel}.</Txt></Say>
+        <View style={{ marginTop: space.lg }}><Mascot mood="done" size={170} /></View>
+        <Animated.View style={{ alignItems: 'center', transform: [{ scale: pop }] }}>
+          <Txt v="mega" center>{streak}</Txt>
+          <Txt v="h1" center style={{ marginTop: -space.sm }}>{streak === 1 ? 'día de racha' : 'días de racha'}</Txt>
+        </Animated.View>
+      </View>
+      <Button testID="party-close" label="Seguir" tone="dark" onPress={onClose} />
+    </View>
   );
 }
 
@@ -189,6 +177,5 @@ const c = StyleSheet.create({
   ghostThumb: { width: '100%', height: '100%' },
   review: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: color.paper, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: space.xxl, maxWidth, width: '100%', alignSelf: 'center' },
   peek: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: color.fill, borderRadius: radius.pill, paddingVertical: 10, paddingHorizontal: 14, alignSelf: 'flex-start', marginTop: space.md },
-  party: { flex: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  badge: { width: 210, height: 210 },
+  party: { flex: 1, alignItems: 'center', backgroundColor: mood.done.bg, padding: space.xl, paddingBottom: space.xxxl },
 });

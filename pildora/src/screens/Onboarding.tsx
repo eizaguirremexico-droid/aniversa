@@ -1,23 +1,17 @@
 import { useState } from 'react';
-import { Image, ScrollView, StyleSheet, View } from 'react-native';
-import { art } from '../art';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { Mascot, Say } from '../Mascot';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IntervalEditor, PackEditor, PillEditor, TimeEditor } from '../editors';
 import { type Settings } from '../pack';
 import { color, maxWidth, mood, radius, space } from '../theme';
-import { Bubble, Button, IconBtn, Txt, ui, type IconName } from '../ui';
+import { Button, IconBtn, Txt, ui } from '../ui';
 
 const STEPS = [
   { title: '¿A qué hora tomas tu pastilla?', sub: 'Te aviso todos los días a esa hora.', Editor: TimeEditor },
   { title: '¿Cómo es tu blíster?', sub: 'Para saber qué días toca pastilla, placebo o descanso.', Editor: PackEditor },
   { title: '¿Qué pastilla te toca hoy?', sub: 'Así el blíster de la app queda igual al tuyo.', Editor: PillEditor },
   { title: 'Si no hay foto, insisto cada…', sub: 'La única forma de apagar los avisos es la foto del blíster.', Editor: IntervalEditor },
-];
-
-const PROMISES: { icon: IconName; text: string }[] = [
-  { icon: 'notifications', text: 'Te aviso a tu hora, todos los días.' },
-  { icon: 'repeat', text: 'Si no haces caso, insisto cada pocos minutos.' },
-  { icon: 'camera', text: 'Solo me callo cuando veo la foto del blíster.' },
 ];
 
 /** Bienvenida + una pregunta por pantalla. */
@@ -29,20 +23,19 @@ export function Onboarding({ initial, today, onDone }: { initial: Settings; toda
   if (i < 0) {
     return (
       <View style={[o.welcome, { paddingTop: insets.top + space.xxl, paddingBottom: insets.bottom + space.lg }]}>
-        <View style={o.inner}>
-          <Txt v="label" style={{ opacity: 0.7 }}>Píldora al día</Txt>
-          <Txt v="display" style={{ marginTop: space.sm }}>El recordatorio que no se deja ignorar.</Txt>
-          <Image source={art.hero} style={o.demo} resizeMode="contain" />
-          <View style={{ gap: space.md }}>
-            {PROMISES.map((p) => (
-              <View key={p.icon} style={[ui.row, { gap: space.md }]}>
-                <Bubble name={p.icon} bg={color.ink} fg={mood.wait.bg} size={36} />
-                <Txt v="title" style={{ flex: 1 }}>{p.text}</Txt>
-              </View>
-            ))}
-          </View>
+        <View style={[o.inner, { flex: 1, justifyContent: 'center', alignItems: 'center' }]}>
+          <Say tail="bottom" style={{ alignSelf: 'stretch' }}>
+            <Txt v="h1" center>¡Hola! Soy Pili.</Txt>
+            <Txt v="body" c={color.muted} center style={{ marginTop: space.xs }}>
+              Te aviso a la hora de tu pastilla. Si no me haces caso, insisto. Y solo me callo cuando veo la foto de tu blíster.
+            </Txt>
+          </Say>
+          <View style={{ marginTop: space.xl }}><Mascot mood="done" size={190} /></View>
         </View>
-        <View style={o.inner}><Button label="Empezar" icon="arrow-forward" onPress={() => setI(0)} /></View>
+        <View style={o.inner}>
+          <Button label="Empezar" tone="dark" onPress={() => setI(0)} />
+          <Txt v="small" c={color.ink} center style={{ marginTop: space.md }}>Son cuatro preguntas. Tus fotos no salen del teléfono.</Txt>
+        </View>
       </View>
     );
   }
@@ -54,7 +47,7 @@ export function Onboarding({ initial, today, onDone }: { initial: Settings; toda
       <View style={o.top}>
         <IconBtn name="arrow-back" size={40} onPress={() => setI(i - 1)} />
         <View style={o.bar}>
-          {STEPS.map((_, k) => <View key={k} style={[o.seg, k <= i && { backgroundColor: color.ink }]} />)}
+          {STEPS.map((_, k) => <View key={k} style={[o.seg, k <= i && { backgroundColor: color.primary }]} />)}
         </View>
         <Txt v="chip" c={color.muted}>{i + 1}/{STEPS.length}</Txt>
       </View>
@@ -66,8 +59,7 @@ export function Onboarding({ initial, today, onDone }: { initial: Settings; toda
       <View style={[o.footer, { paddingBottom: insets.bottom + space.md }]}>
         <Button
           label={last ? 'Activar recordatorios' : 'Continuar'}
-          icon={last ? 'notifications' : undefined}
-          onPress={() => (last ? onDone({ ...d, configured: true, since: today }) : setI(i + 1))}
+                    onPress={() => (last ? onDone({ ...d, configured: true, since: today }) : setI(i + 1))}
         />
       </View>
     </View>
@@ -77,9 +69,8 @@ export function Onboarding({ initial, today, onDone }: { initial: Settings; toda
 const o = StyleSheet.create({
   welcome: { flex: 1, backgroundColor: mood.wait.bg, justifyContent: 'space-between' },
   inner: { paddingHorizontal: space.xl, maxWidth, width: '100%', alignSelf: 'center' },
-  demo: { width: '116%', aspectRatio: 2.4, alignSelf: 'center', marginTop: space.sm, marginBottom: -space.lg },
   top: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.xl, paddingVertical: space.sm, maxWidth, width: '100%', alignSelf: 'center' },
   bar: { flex: 1, flexDirection: 'row', gap: 6 },
-  seg: { flex: 1, height: 6, borderRadius: radius.pill, backgroundColor: color.line },
+  seg: { flex: 1, height: 10, borderRadius: radius.pill, backgroundColor: color.line },
   footer: { paddingHorizontal: space.xl, paddingTop: space.sm, maxWidth, width: '100%', alignSelf: 'center' },
 });

@@ -1,5 +1,5 @@
-import { BricolageGrotesque_700Bold, BricolageGrotesque_800ExtraBold, useFonts } from '@expo-google-fonts/bricolage-grotesque';
-import { DMSans_500Medium, DMSans_600SemiBold, DMSans_700Bold } from '@expo-google-fonts/dm-sans';
+import { Fredoka_600SemiBold, Fredoka_700Bold, useFonts } from '@expo-google-fonts/fredoka';
+import { Nunito_600SemiBold, Nunito_800ExtraBold, Nunito_900Black } from '@expo-google-fonts/nunito';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -13,7 +13,7 @@ import { Home, streakOf } from './src/screens/Home';
 import { Onboarding } from './src/screens/Onboarding';
 import { SettingsScreen } from './src/screens/Settings';
 import { dropPhoto, keepPhoto, loadAll, photoUri, saveRecords, saveSettings } from './src/store';
-import { color, mood, radius, shadow, space } from './src/theme';
+import { color, mood, radius, space } from './src/theme';
 import { Chip, Press, Sheet, Txt, ui, type IconName } from './src/ui';
 
 type Tab = 'hoy' | 'calendario' | 'ajustes';
@@ -24,7 +24,7 @@ const TABS: { key: Tab; label: string; icon: IconName }[] = [
 ];
 
 export default function App() {
-  const [fontsReady] = useFonts({ BricolageGrotesque_700Bold, BricolageGrotesque_800ExtraBold, DMSans_500Medium, DMSans_600SemiBold, DMSans_700Bold });
+  const [fontsReady] = useFonts({ Fredoka_600SemiBold, Fredoka_700Bold, Nunito_600SemiBold, Nunito_800ExtraBold, Nunito_900Black });
   return <SafeAreaProvider>{fontsReady ? <Main /> : <View style={{ flex: 1, backgroundColor: color.paper }} />}</SafeAreaProvider>;
 }
 
@@ -109,23 +109,24 @@ function Main() {
   return (
     <View style={{ flex: 1, backgroundColor: color.paper }}>
       <StatusBar style="dark" />
+      <View style={{ flex: 1 }}>
       {tab === 'hoy' && <Home settings={s} records={records} today={today} now={now} notifOk={notifOk} onPhoto={() => setCamera(true)} onDay={setDetail} />}
       {tab === 'calendario' && <Calendar settings={s} records={records} today={today} onDay={setDetail} />}
       {tab === 'ajustes' && <SettingsScreen settings={s} today={today} notifOk={notifOk} onSave={updateSettings} />}
 
-      {/* Barra flotante: la pestaña activa se expande con su nombre. */}
-      <View style={[st.dock, { bottom: Math.max(insets.bottom, space.md) }]} pointerEvents="box-none">
-        <View style={st.bar}>
-          {TABS.map((t) => {
-            const on = tab === t.key;
-            return (
-              <Press key={t.key} testID={`tab-${t.key}`} onPress={() => setTab(t.key)} style={[st.tab, on && st.tabOn]}>
-                <Ionicons name={t.icon} size={20} color={on ? color.ink : color.faint} />
-                {on && <Txt v="chip">{t.label}</Txt>}
-              </Press>
-            );
-          })}
-        </View>
+      </View>
+
+      {/* Barra de pestañas estándar: tres secciones, siempre con nombre. */}
+      <View style={[st.bar, { paddingBottom: Math.max(insets.bottom, space.sm) }]}>
+        {TABS.map((t) => {
+          const on = tab === t.key;
+          return (
+            <Press key={t.key} testID={`tab-${t.key}`} onPress={() => setTab(t.key)} style={st.tab}>
+              <View style={[st.tabIcon, on && { backgroundColor: mood.wait.soft, borderColor: mood.wait.bg }]}><Ionicons name={on ? t.icon : (`${t.icon}-outline` as IconName)} size={24} color={on ? color.ink : color.faint} /></View>
+              <Txt v="small" c={on ? color.ink : color.muted} style={{ fontSize: 11, lineHeight: 14, fontFamily: on ? 'Nunito_800ExtraBold' : 'Nunito_600SemiBold' }}>{t.label}</Txt>
+            </Press>
+          );
+        })}
       </View>
 
       <Capture
@@ -155,9 +156,8 @@ function Main() {
 }
 
 const st = StyleSheet.create({
-  dock: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
-  bar: { flexDirection: 'row', gap: 4, backgroundColor: color.ink, borderRadius: radius.pill, padding: 6, ...shadow.float },
-  tab: { height: 48, minWidth: 48, borderRadius: radius.pill, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14 },
-  tabOn: { backgroundColor: color.paper, paddingHorizontal: 18 },
+  bar: { flexDirection: 'row', backgroundColor: color.card, borderTopWidth: 2, borderTopColor: color.line, paddingTop: space.sm },
+  tabIcon: { width: 52, height: 36, borderRadius: 12, borderWidth: 2, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
+  tab: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', gap: 2 },
   photo: { width: '100%', aspectRatio: 1.25, borderRadius: radius.md, backgroundColor: color.fill },
 });

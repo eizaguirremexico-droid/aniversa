@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Image, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { MONTHS, ON_TIME, type Records, type Settings, addDays, dayKey, delayMin, diffDays, fmtDurShort, kindOf, parseKey } from '../pack';
+import { MONTHS, ON_TIME, type Records, type Settings, addDays, dayKey, delayMin, diffDays, fmtDur, kindOf, parseKey } from '../pack';
 import { photoUri } from '../store';
 import { color, mood, radius, space } from '../theme';
 import { Card, IconBtn, Press, Txt, ui } from '../ui';
@@ -30,7 +30,7 @@ export function Calendar({ settings: s, records, today, onDay }: { settings: Set
   const avg = recs.length ? Math.round(recs.reduce((a, r) => a + Math.max(0, delayMin(r, s)), 0) / recs.length) : 0;
 
   return (
-    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[ui.page, { paddingTop: top + space.lg, paddingBottom: 120 }]} style={{ backgroundColor: color.paper }}>
+    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[ui.page, { paddingTop: top + space.lg, paddingBottom: space.xxxl }]} style={{ backgroundColor: color.paper }}>
       <Txt v="h1">Calendario</Txt>
 
       <Card style={{ padding: space.lg }}>
@@ -40,7 +40,7 @@ export function Calendar({ settings: s, records, today, onDay }: { settings: Set
           <IconBtn name="chevron-forward" size={38} onPress={() => setOffset(Math.min(0, offset + 1))} fg={offset === 0 ? color.faint : color.ink} />
         </View>
         <View style={[ui.row, { marginTop: space.lg }]}>
-          {WEEK.map((w, i) => <Txt key={i} v="label" c={color.faint} center style={{ flex: 1 }}>{w}</Txt>)}
+          {WEEK.map((w, i) => <Txt key={i} v="small" c={color.muted} center style={{ flex: 1 }}>{w}</Txt>)}
         </View>
         <View style={k.grid}>
           {cells.map((d, i) => {
@@ -74,10 +74,10 @@ export function Calendar({ settings: s, records, today, onDay }: { settings: Set
         </View>
       </Card>
 
-      <View style={[ui.row, { gap: space.md }]}>
-        <Stat big={String(streakOf(s, records, today))} label="días seguidos" bg={mood.rest.soft} />
-        <Stat big={due ? `${Math.round((onTime / due) * 100)}%` : '–'} label="a tiempo" bg={mood.done.soft} />
-        <Stat big={recs.length ? fmtDurShort(avg) : '–'} label="retraso medio" bg={mood.wait.soft} />
+      <View style={ui.list}>
+        <Stat label="Racha" value={streakOf(s, records, today) === 1 ? '1 día' : `${streakOf(s, records, today)} días`} />
+        <Stat label="A tiempo este blíster" value={due ? `${onTime} de ${due}` : 'Sin datos'} sep />
+        <Stat label="Retraso medio" value={recs.length ? fmtDur(avg) : 'Sin datos'} sep />
       </View>
 
       <View style={[ui.row, { gap: 6, justifyContent: 'center' }]}>
@@ -95,10 +95,10 @@ const Legend = ({ c, t, small }: { c: string; t: string; small?: boolean }) => (
   </View>
 );
 
-const Stat = ({ big, label, bg }: { big: string; label: string; bg: string }) => (
-  <View style={[k.stat, { backgroundColor: bg }]}>
-    <Txt v="display" lines={1} style={{ fontSize: 24, lineHeight: 30, letterSpacing: -0.8 }}>{big}</Txt>
-    <Txt v="small" c={color.muted}>{label}</Txt>
+const Stat = ({ label, value, sep }: { label: string; value: string; sep?: boolean }) => (
+  <View style={[ui.li, sep && ui.liSep]}>
+    <Txt v="body" style={{ flex: 1 }}>{label}</Txt>
+    <Txt v="chip" c={color.muted}>{value}</Txt>
   </View>
 );
 
@@ -107,8 +107,7 @@ const k = StyleSheet.create({
   cell: { width: `${100 / 7}%`, aspectRatio: 0.92, alignItems: 'center', justifyContent: 'center' },
   dot: { width: '84%', aspectRatio: 1, borderRadius: 99, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: color.fill },
   img: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
-  scrim: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(29,17,40,0.25)' },
+  scrim: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.2)' },
   placebo: { position: 'absolute', bottom: 0, width: 5, height: 5, borderRadius: 3, backgroundColor: color.placebo },
   legend: { gap: space.md, justifyContent: 'center', flexWrap: 'wrap', marginTop: space.md },
-  stat: { flex: 1, borderRadius: radius.md, padding: space.md, alignSelf: 'stretch' },
 });

@@ -3,7 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useRef, type ReactNode } from 'react';
 import { Animated, Modal, Platform, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
-import { color, maxWidth, radius, shadow, space, type, type TypeName } from './theme';
+import { color, maxWidth, radius, space, type, type TypeName } from './theme';
 
 export type IconName = keyof typeof Ionicons.glyphMap;
 export const nativeDriver = Platform.OS !== 'web';
@@ -19,34 +19,43 @@ export function Txt({ v = 'body', c = color.ink, center, style, children, lines 
   return <Text numberOfLines={lines} style={[type[v], { color: c }, center && { textAlign: 'center' }, style]}>{children}</Text>;
 }
 
-/** Todo lo tocable se encoge un poco al presionarlo y da una vibración corta. */
-export function Press({ onPress, onPressIn, onPressOut, children, style, disabled, testID, quiet }: {
-  onPress?: () => void; onPressIn?: () => void; onPressOut?: () => void; children: ReactNode; style?: StyleProp<ViewStyle>; disabled?: boolean; testID?: string; quiet?: boolean;
+/** Todo lo tocable da una vibración corta. Con `lip`, la pieza tiene relieve y se hunde al presionarla. */
+export function Press({ onPress, onPressIn, onPressOut, children, style, disabled, testID, quiet, lip }: {
+  onPress?: () => void; onPressIn?: () => void; onPressOut?: () => void; children: ReactNode; style?: StyleProp<ViewStyle>; disabled?: boolean; testID?: string; quiet?: boolean; lip?: number;
 }) {
-  const s = useRef(new Animated.Value(1)).current;
-  const to = (v: number) => Animated.spring(s, { toValue: v, useNativeDriver: nativeDriver, speed: 40, bounciness: 8 }).start();
+  const s = useRef(new Animated.Value(0)).current;
+  const to = (v: number) => Animated.timing(s, { toValue: v, duration: 70, useNativeDriver: nativeDriver }).start();
+  const transform = lip
+    ? [{ translateY: s.interpolate({ inputRange: [0, 1], outputRange: [0, lip - 1] }) }]
+    : [{ scale: s.interpolate({ inputRange: [0, 1], outputRange: [1, 0.96] }) }];
   return (
     <AnimatedPressable
       testID={testID}
       disabled={disabled}
       hitSlop={6}
-      onPressIn={() => { to(0.95); onPressIn?.(); }}
-      onPressOut={() => { to(1); onPressOut?.(); }}
+      onPressIn={() => { to(1); onPressIn?.(); }}
+      onPressOut={() => { to(0); onPressOut?.(); }}
       onPress={() => { if (!quiet) haptic.tap(); onPress?.(); }}
-      style={[style, { transform: [{ scale: s }] }]}
+      style={[style, { transform }]}
     >
       {children}
     </AnimatedPressable>
   );
 }
 
-export function Button({ label, icon, onPress, tone = 'ink', style, testID }: { label: string; icon?: IconName; onPress: () => void; tone?: 'ink' | 'paper' | 'ghost'; style?: StyleProp<ViewStyle>; testID?: string }) {
-  const bg = tone === 'ink' ? color.ink : tone === 'paper' ? color.paper : 'transparent';
-  const fg = tone === 'ink' ? color.paper : color.ink;
+const TONES = {
+  ink: { bg: color.primary, lip: color.primaryLip, fg: color.ink },
+  paper: { bg: color.card, lip: color.line, fg: color.ink },
+  ghost: { bg: color.card, lip: color.line, fg: color.ink },
+  dark: { bg: color.ink, lip: '#000000', fg: color.paper },
+} as const;
+
+export function Button({ label, icon, onPress, tone = 'ink', style, testID }: { label: string; icon?: IconName; onPress: () => void; tone?: keyof typeof TONES; style?: StyleProp<ViewStyle>; testID?: string }) {
+  const t = TONES[tone];
   return (
-    <Press onPress={onPress} testID={testID} style={[ui.button, { backgroundColor: bg }, tone === 'ghost' && { borderWidth: 2, borderColor: color.ink }, style]}>
-      {icon && <Ionicons name={icon} size={20} color={fg} />}
-      <Txt v="button" c={fg}>{label}</Txt>
+    <Press lip={5} onPress={onPress} testID={testID} style={[ui.button, { backgroundColor: t.bg, borderBottomColor: t.lip }, tone === 'ghost' && { borderWidth: 2, borderColor: color.line, borderBottomWidth: 5 }, style]}>
+      {icon && <Ionicons name={icon} size={20} color={t.fg} />}
+      <Txt v="button" c={t.fg}>{label}</Txt>
     </Press>
   );
 }
@@ -96,12 +105,15 @@ export function Sheet({ visible, title, onClose, children, action = 'Listo' }: {
 }
 
 export const ui = StyleSheet.create({
-  button: { height: 60, borderRadius: radius.pill, flexDirection: 'row', gap: 10, alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch', paddingHorizontal: space.xxl },
+  button: { height: 56, borderRadius: radius.md, borderBottomWidth: 5, flexDirection: 'row', gap: 10, alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch', paddingHorizontal: space.xxl },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: radius.pill, paddingVertical: 7, paddingHorizontal: 12, alignSelf: 'flex-start' },
-  card: { borderRadius: radius.lg, padding: space.xl, ...shadow.card },
-  backdrop: { flex: 1, backgroundColor: 'rgba(29,17,40,0.55)' },
+  card: { borderRadius: radius.lg, padding: space.lg, borderWidth: 2, borderBottomWidth: 5, borderColor: color.line },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' },
   sheet: { backgroundColor: color.paper, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: space.xxl, paddingBottom: 36, width: '100%', maxWidth, alignSelf: 'center' },
   grabber: { width: 44, height: 5, borderRadius: 3, backgroundColor: color.line, alignSelf: 'center', marginBottom: space.lg, marginTop: -8 },
+  list: { borderRadius: radius.lg, backgroundColor: color.card, borderWidth: 2, borderBottomWidth: 5, borderColor: color.line, paddingHorizontal: space.lg },
+  li: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 52, paddingVertical: space.md },
+  liSep: { borderTopWidth: 2, borderTopColor: color.line },
   page: { paddingHorizontal: space.xl, gap: space.lg, maxWidth, width: '100%', alignSelf: 'center' },
   row: { flexDirection: 'row', alignItems: 'center' },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
