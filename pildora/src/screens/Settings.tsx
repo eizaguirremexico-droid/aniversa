@@ -18,7 +18,7 @@ export function SettingsScreen({ settings: s, today, notifOk, onSave }: { settin
   const ed = { value: s, today, onChange: (patch: Partial<Settings>) => onSave({ ...s, ...patch }) };
 
   return (
-    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[ui.page, { paddingTop: top + space.lg, paddingBottom: 120 }]}>
+    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[ui.page, { paddingTop: top + space.lg, paddingBottom: space.xxl }]}>
       <Txt v="h1">Ajustes</Txt>
 
       <Txt v="body" c={color.muted} style={{ marginTop: -space.sm }}>

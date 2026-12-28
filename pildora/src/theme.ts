@@ -1,37 +1,38 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // Sistema de diseño
 //
-// Dirección de arte: cristal suave. El fondo es una niebla de color
-// difuminada (lila y rosa) y encima van tarjetas translúcidas con un filo
-// blanco. Todo lo dibujado (pastillas, blíster y Pili) es esmalte suave
-// iluminado desde arriba a la izquierda, sin contornos. Tipografía del
-// sistema, apretada y en peso medio. Un solo acento, orquídea; verde,
-// naranja y rojo solo dicen estado.
+// Dirección de arte: color pleno. Cada pantalla es un solo color plano que
+// dice el estado del día (lila en espera, naranja si vas tarde, verde al
+// tomarla, amarillo en descanso). Encima va tinta casi negra y tarjetas
+// blancas. Nada de degradados, sombras ni contornos decorativos, y ningún
+// elemento propio de un sistema (ni iOS ni Android). La jerarquía la hace la
+// letra: una etiqueta en mayúsculas, un dato gigante y una frase.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const color = {
-  ink: '#1D1626', // texto
-  paper: '#F7F2FB', // base del fondo
-  card: 'rgba(255,255,255,0.62)', // cristal
+  ink: '#17112B', // texto y acción
+  paper: '#C9B6FF', // fondo por defecto
+  card: '#FFFFFF',
   solid: '#FFFFFF',
-  edge: 'rgba(255,255,255,0.95)', // filo del cristal
-  fill: 'rgba(110,80,140,0.09)', // rellenos, controles en reposo
-  line: 'rgba(110,80,140,0.14)', // separadores
-  muted: '#6E6579', // texto secundario
-  faint: '#B3AABD', // texto terciario, íconos inactivos
-  primary: '#D946EF', // acción
-  primarySoft: 'rgba(217,70,239,0.12)',
-  accent: '#D5103A', // texto de alerta
-  ok: '#1B8A4E',
-  placebo: '#2FBF71',
+  edge: 'transparent',
+  fill: 'rgba(23,17,43,0.08)', // rellenos, controles en reposo
+  line: 'rgba(23,17,43,0.16)', // separadores y círculos vacíos
+  muted: 'rgba(23,17,43,0.68)', // texto secundario
+  faint: 'rgba(23,17,43,0.38)', // texto terciario
+  primary: '#17112B', // acción
+  primarySoft: '#FFFFFF',
+  accent: '#C2260A', // texto de alerta sobre blanco
+  ok: '#0E7A43',
+  placebo: '#A9DDBC', // verde apagado: se distingue sin pelear con el fondo
+  late: '#FFB02E',
 } as const;
 
-/** Colores por estado del día. `bg` color pleno, `soft` niebla del fondo, `deep` texto sobre claro. */
+/** Colores por estado del día. `bg` es el fondo de la pantalla. */
 export const mood = {
-  wait: { bg: '#D946EF', soft: '#EBC4F8', deep: '#A21CAF' },
-  due: { bg: '#FF3B5C', soft: '#FFC2CE', deep: '#D5103A' },
-  done: { bg: '#2FBF71', soft: '#BFEFD4', deep: '#1B8A4E' },
-  rest: { bg: '#8B7CF6', soft: '#D3CCFB', deep: '#5B4AD6' },
+  wait: { bg: '#C9B6FF', soft: '#C9B6FF', deep: '#17112B' },
+  due: { bg: '#FF6A4D', soft: '#FF6A4D', deep: '#C2260A' },
+  done: { bg: '#8BE0A6', soft: '#8BE0A6', deep: '#0E7A43' },
+  rest: { bg: '#FFD36B', soft: '#FFD36B', deep: '#17112B' },
 } as const;
 export type MoodName = keyof typeof mood;
 
@@ -42,24 +43,21 @@ const nums = ['tabular-nums' as const];
 
 /** Escala de texto de iOS, con la fuente del sistema. */
 export const type = {
-  mega: { fontSize: 76, lineHeight: 80, fontWeight: '600' as const, letterSpacing: -3.5, fontVariant: nums },
-  display: { fontSize: 34, lineHeight: 40, fontWeight: '600' as const, letterSpacing: -1.4 },
-  h1: { fontSize: 28, lineHeight: 33, fontWeight: '600' as const, letterSpacing: -1.1 },
-  h2: { fontSize: 22, lineHeight: 27, fontWeight: '600' as const, letterSpacing: -0.8 },
-  title: { fontSize: 17, lineHeight: 22, fontWeight: '600' as const, letterSpacing: -0.5 },
-  body: { fontSize: 17, lineHeight: 23, fontWeight: '400' as const, letterSpacing: -0.4 },
-  small: { fontSize: 13, lineHeight: 18, fontWeight: '400' as const, letterSpacing: -0.2 },
-  label: { fontSize: 13, lineHeight: 18, fontWeight: '500' as const, letterSpacing: -0.2 },
-  button: { fontSize: 16, lineHeight: 22, fontWeight: '500' as const, letterSpacing: -0.3 },
-  chip: { fontSize: 15, lineHeight: 20, fontWeight: '400' as const, letterSpacing: -0.3, fontVariant: nums },
+  mega: { fontSize: 86, lineHeight: 84, fontWeight: '800' as const, letterSpacing: -4.3, fontVariant: nums },
+  display: { fontSize: 34, lineHeight: 38, fontWeight: '800' as const, letterSpacing: -1.4 },
+  h1: { fontSize: 30, lineHeight: 34, fontWeight: '800' as const, letterSpacing: -1.2 },
+  h2: { fontSize: 22, lineHeight: 27, fontWeight: '700' as const, letterSpacing: -0.6 },
+  title: { fontSize: 17, lineHeight: 22, fontWeight: '700' as const, letterSpacing: -0.3 },
+  body: { fontSize: 17, lineHeight: 24, fontWeight: '400' as const },
+  small: { fontSize: 14, lineHeight: 19, fontWeight: '500' as const },
+  label: { fontSize: 14, lineHeight: 19, fontWeight: '500' as const },
+  over: { fontSize: 14, lineHeight: 18, fontWeight: '700' as const, letterSpacing: 0.9, textTransform: 'uppercase' as const },
+  button: { fontSize: 18, lineHeight: 24, fontWeight: '700' as const, letterSpacing: -0.2 },
+  chip: { fontSize: 15, lineHeight: 20, fontWeight: '500' as const, fontVariant: nums },
 } as const;
 export type TypeName = keyof typeof type;
 
-export const shadow = {
-  card: {},
-  /** Solo para lo que flota sobre el contenido. */
-  float: { shadowColor: '#7A3E9A', shadowOpacity: 0.16, shadowRadius: 24, shadowOffset: { width: 0, height: 8 }, elevation: 8 },
-  soft: { shadowColor: '#7A3E9A', shadowOpacity: 0.08, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
-} as const;
+/** Sin sombras: la profundidad la da el color. */
+export const shadow = { card: {}, float: {}, soft: {} } as const;
 
 export const maxWidth = 560;

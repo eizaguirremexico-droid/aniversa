@@ -3,7 +3,6 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, Modal, Platform, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
-import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { color, maxWidth, radius, space, type, type TypeName } from './theme';
 
 export type IconName = keyof typeof Ionicons.glyphMap;
@@ -58,27 +57,13 @@ export function Press({ onPress, onPressIn, onPressOut, children, style, disable
 const TONES = {
   ink: { bg: color.primary, fg: '#FFFFFF' },
   paper: { bg: color.solid, fg: color.primary },
-  ghost: { bg: color.primarySoft, fg: color.primary },
+  ghost: { bg: color.solid, fg: color.ink },
   dark: { bg: color.ink, fg: '#FFFFFF' },
 } as const;
 
-/** Fondo de niebla: manchas de color difuminadas sobre la base clara. */
-export function Backdrop({ tint = '#EBC4F8' }: { tint?: string }) {
-  const blob = (id: string, c: string, o: number) => (
-    <RadialGradient id={id} cx="50%" cy="50%" r="50%">
-      <Stop offset="0" stopColor={c} stopOpacity={o} /><Stop offset="1" stopColor={c} stopOpacity={0} />
-    </RadialGradient>
-  );
-  return (
-    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: color.paper }]}>
-      <Svg width="100%" height="100%" viewBox="0 0 100 200" preserveAspectRatio="none">
-        <Defs>{blob('b1', tint, 0.95)}{blob('b2', '#C9D4FF', 0.8)}{blob('b3', tint, 0.55)}</Defs>
-        <Rect x={-45} y={-40} width={130} height={130} fill="url(#b1)" />
-        <Rect x={35} y={-25} width={110} height={100} fill="url(#b2)" />
-        <Rect x={-30} y={110} width={150} height={130} fill="url(#b3)" />
-      </Svg>
-    </View>
-  );
+/** Fondo de la pantalla: un solo color plano. */
+export function Backdrop({ tint = color.paper }: { tint?: string }) {
+  return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: tint }]} />;
 }
 
 export function Button({ label, icon, onPress, tone = 'ink', style, testID }: { label: string; icon?: IconName; onPress: () => void; tone?: keyof typeof TONES; style?: StyleProp<ViewStyle>; testID?: string }) {
@@ -136,13 +121,13 @@ export function Sheet({ visible, title, onClose, children, action = 'Listo' }: {
 }
 
 export const ui = StyleSheet.create({
-  button: { height: 54, borderRadius: radius.md, flexDirection: 'row', gap: 10, alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch', paddingHorizontal: space.xxl },
+  button: { height: 60, borderRadius: radius.md, flexDirection: 'row', gap: 10, alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch', paddingHorizontal: space.xxl },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: radius.pill, paddingVertical: 7, paddingHorizontal: 12, alignSelf: 'flex-start' },
-  card: { borderRadius: radius.lg, padding: space.lg, borderWidth: 1, borderColor: color.edge },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.3)' },
-  sheet: { backgroundColor: color.paper, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: space.xxl, paddingBottom: 36, width: '100%', maxWidth, alignSelf: 'center' },
+  card: { borderRadius: radius.lg, padding: space.lg },
+  backdrop: { flex: 1, backgroundColor: 'rgba(23,17,43,0.55)' },
+  sheet: { backgroundColor: color.solid, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: space.xxl, paddingBottom: 36, width: '100%', maxWidth, alignSelf: 'center' },
   grabber: { width: 44, height: 5, borderRadius: 3, backgroundColor: color.line, alignSelf: 'center', marginBottom: space.lg, marginTop: -8 },
-  list: { borderRadius: radius.lg, backgroundColor: color.card, paddingHorizontal: space.lg, borderWidth: 1, borderColor: color.edge },
+  list: { borderRadius: radius.lg, backgroundColor: color.card, paddingHorizontal: space.lg },
   li: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 52, paddingVertical: space.md },
   liSep: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
   page: { paddingHorizontal: space.xl, gap: space.lg, maxWidth, width: '100%', alignSelf: 'center' },

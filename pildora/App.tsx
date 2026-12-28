@@ -105,26 +105,26 @@ function Main() {
 
   return (
     <View style={{ flex: 1, backgroundColor: color.paper }}>
-      <Backdrop tint={mood[tab === 'hoy' ? moodOf(s, records, today, now) : 'wait'].soft} />
+      <Backdrop tint={mood[tab === 'hoy' ? moodOf(s, records, today, now) : 'wait'].bg} />
       <StatusBar style="dark" />
+      <View style={{ flex: 1 }}>
       {tab === 'hoy' && <Home settings={s} records={records} today={today} now={now} notifOk={notifOk} onPhoto={() => setCamera(true)} onDay={setDetail} />}
       {tab === 'calendario' && <Calendar settings={s} records={records} today={today} onDay={setDetail} />}
       {tab === 'ajustes' && <SettingsScreen settings={s} today={today} notifOk={notifOk} onSave={updateSettings} />}
+      </View>
 
 
-      {/* Barra flotante de cristal, como en iOS actual. */}
-      <View style={[st.dock, { bottom: Math.max(insets.bottom, space.md) }]} pointerEvents="box-none">
-        <View style={st.bar}>
-          {TABS.map((t) => {
-            const on = tab === t.key;
-            return (
-              <Press key={t.key} testID={`tab-${t.key}`} onPress={() => setTab(t.key)} style={[st.tab, on && st.tabOn]}>
-                <Ionicons name={t.icon} size={22} color={on ? color.primary : color.ink} />
-                <Txt v="small" c={on ? color.primary : color.ink} style={{ fontSize: 10, lineHeight: 12, fontWeight: '600' }}>{t.label}</Txt>
-              </Press>
-            );
-          })}
-        </View>
+      {/* Pestañas: solo texto y una marca, igual en cualquier teléfono. */}
+      <View style={[st.bar, { paddingBottom: insets.bottom }]}>
+        {TABS.map((t) => {
+          const on = tab === t.key;
+          return (
+            <Press key={t.key} testID={`tab-${t.key}`} onPress={() => setTab(t.key)} style={st.tab}>
+              <View style={[st.mark, on && { backgroundColor: color.ink }]} />
+              <Txt v="small" c={on ? color.ink : color.muted} style={{ fontWeight: on ? '800' : '600' }}>{t.label}</Txt>
+            </Press>
+          );
+        })}
       </View>
 
       <Capture
@@ -143,7 +143,7 @@ function Main() {
             <Image source={{ uri: photoUri(rec.file) }} style={st.photo} />
             <View style={[ui.row, { gap: space.sm, flexWrap: 'wrap' }]}>
               <Chip icon="time" label={fmtTime(new Date(rec.at).getHours(), new Date(rec.at).getMinutes())} />
-              <Chip icon={late <= ON_TIME ? 'checkmark-circle' : 'alert-circle'} label={late <= ON_TIME ? 'A tiempo' : `${fmtDur(late)} tarde`} bg={late <= ON_TIME ? mood.done.soft : mood.due.soft} fg={late <= ON_TIME ? mood.done.deep : mood.due.deep} />
+              <Chip icon={late <= ON_TIME ? 'checkmark-circle' : 'alert-circle'} label={late <= ON_TIME ? 'A tiempo' : `${fmtDur(late)} tarde`} bg={late <= ON_TIME ? '#DDF5E5' : '#FFE3DC'} fg={late <= ON_TIME ? mood.done.deep : mood.due.deep} />
               <Chip icon="ellipse" label={`${kindOf(s, detail) === 'placebo' ? 'Placebo' : 'Pastilla'} ${cycleDay(s, detail) + 1}`} />
             </View>
           </View>
@@ -154,9 +154,8 @@ function Main() {
 }
 
 const st = StyleSheet.create({
-  dock: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
-  bar: { flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.86)', borderRadius: radius.pill, padding: 4, borderWidth: 1, borderColor: color.edge, ...shadow.float },
-  tab: { width: 86, height: 54, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  tabOn: { backgroundColor: color.fill },
+  bar: { flexDirection: 'row', borderTopWidth: 1.5, borderTopColor: color.line },
+  tab: { flex: 1, height: 64, alignItems: 'center', justifyContent: 'center', gap: 8 },
+  mark: { width: 22, height: 4, borderRadius: 2 },
   photo: { width: '100%', aspectRatio: 1.25, borderRadius: radius.md, backgroundColor: color.fill },
 });

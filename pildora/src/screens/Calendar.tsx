@@ -30,7 +30,7 @@ export function Calendar({ settings: s, records, today, onDay }: { settings: Set
   const avg = recs.length ? Math.round(recs.reduce((a, r) => a + Math.max(0, delayMin(r, s)), 0) / recs.length) : 0;
 
   return (
-    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[ui.page, { paddingTop: top + space.lg, paddingBottom: 120 }]}>
+    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[ui.page, { paddingTop: top + space.lg, paddingBottom: space.xxl }]}>
       <Txt v="h1">Calendario</Txt>
 
       <Card style={{ padding: space.lg }}>
@@ -54,13 +54,13 @@ export function Calendar({ settings: s, records, today, onDay }: { settings: Set
             return (
               <View key={i} style={k.cell}>
                 {rec ? (
-                  <Press onPress={() => onDay(d)} style={[k.dot, { borderWidth: 3, borderColor: delayMin(rec, s) <= ON_TIME ? mood.done.bg : mood.due.bg }]}>
+                  <Press onPress={() => onDay(d)} style={[k.dot, { borderWidth: 3, borderColor: delayMin(rec, s) <= ON_TIME ? mood.done.bg : color.late }]}>
                     <Image source={{ uri: photoUri(rec.file) }} style={k.img} />
                     <View style={k.scrim} />
                     <Txt v="chip" c="#fff">{num}</Txt>
                   </Press>
                 ) : (
-                  <View style={[k.dot, missed && { backgroundColor: mood.due.soft }, d === today && { borderWidth: 2.5, borderColor: color.primary }, kind === 'rest' && tracked && { backgroundColor: mood.rest.soft }]}>
+                  <View style={[k.dot, missed && { backgroundColor: '#FFD9D0' }, d === today && { borderWidth: 2.5, borderColor: color.primary }, kind === 'rest' && tracked && { backgroundColor: mood.rest.soft }]}>
                     {missed ? <Ionicons name="close" size={16} color={mood.due.deep} /> : <Txt v="chip" c={past && !tracked ? color.faint : d === today ? color.ink : color.muted}>{num}</Txt>}
                   </View>
                 )}
@@ -70,7 +70,7 @@ export function Calendar({ settings: s, records, today, onDay }: { settings: Set
           })}
         </View>
         <View style={[ui.row, k.legend]}>
-          <Legend c={mood.done.bg} t="a tiempo" /><Legend c={mood.due.bg} t="tarde" /><Legend c={mood.due.soft} t="sin foto" /><Legend c={color.placebo} t="placebo" small />
+          <Legend c={mood.done.bg} t="a tiempo" /><Legend c={color.late} t="tarde" /><Legend c="#FFD9D0" t="sin foto" /><Legend c={color.placebo} t="placebo" small />
         </View>
       </Card>
 

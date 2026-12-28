@@ -3,11 +3,11 @@ import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Blister } from '../Blister';
 import {
-  CYCLE, ON_TIME, PACKS, type Records, type Settings, addDays, cycleDay, cycleStart, delayMin, diffDays, dow, fmtDay, fmtDur, fmtLong, fmtTime, kindOf, nextPillDay,
+  CYCLE, ON_TIME, PACKS, type Records, type Settings, addDays, cycleDay, delayMin, diffDays, fmtDay, fmtDur, fmtLong, fmtTime, kindOf, nextPillDay,
 } from '../pack';
 import { slots } from '../plan';
-import { Mascot, Say } from '../Mascot';
-import { color, mood, space, type MoodName } from '../theme';
+import { Mascot } from '../Mascot';
+import { color, space, type MoodName } from '../theme';
 import { Button, Press, Txt, ui } from '../ui';
 
 export const streakOf = (s: Settings, records: Records, today: string) => {
@@ -31,7 +31,6 @@ type P = { settings: Settings; records: Records; today: string; now: Date; notif
 export function Home({ settings: s, records, today, now, notifOk, onPhoto, onDay }: P) {
   const top = useSafeAreaInsets().top;
   const name = moodOf(s, records, today, now);
-  const m = mood[name];
   const rec = records[today];
   const total = PACKS[s.pack].active + PACKS[s.pack].placebo;
   const pillNo = cycleDay(s, today) + 1;
@@ -46,122 +45,98 @@ export function Home({ settings: s, records, today, now, notifOk, onPhoto, onDay
   const yesterday = addDays(today, -1);
   const missedYesterday = !records[yesterday] && kindOf(s, yesterday) !== 'rest' && diffDays(s.since, yesterday) >= 0;
 
-  // Pili habla: dice qué pasa hoy y sube el tono mientras más tarde vas.
-  const what = `${placebo ? 'el placebo' : 'la pastilla'} ${pillNo}`;
+  // Jerarquía: una etiqueta, un dato gigante y una frase. El tono sube con el retraso.
+  const what = `${placebo ? 'Placebo' : 'Pastilla'} ${pillNo} de ${total}`;
   const lateNow = nowMin - dueMin;
   const nags = Math.min(slots(s).length, Math.floor(lateNow / s.intervalMin) + 1);
-  const head = {
-    wait: { big: `Hoy a las ${time}`, sub: `Faltan ${fmtDur(dueMin - nowMin)} para ${what}. Si ya te la tomaste, mándame la foto.` },
+  const dur = (min: number): Big => (min < 60 ? [[`${min}`, 'min']] : min % 60 ? [[`${Math.floor(min / 60)}`, 'h'], [`${min % 60}`, 'min']] : [[`${Math.floor(min / 60)}`, 'h']]);
+  const restDay = cycleDay(s, today) - PACKS[s.pack].active + 1;
+  const one = (n: string, unit?: string): Big => [[n, unit]];
+  const head: { over: string; big: Big; sub: string } = {
+    wait: { over: what, big: one(time), sub: `Faltan ${fmtDur(dueMin - nowMin)}. Te aviso a esa hora.` },
     due: lateNow < 15
-      ? { big: '¡Ya es hora!', sub: `Toca ${what}. Mándame la foto del blíster y te dejo en paz.` }
-      : lateNow < 60
-        ? { big: `¡Oye! Vas ${fmtDur(lateNow)} tarde`, sub: `Ya van ${nags} avisos. Yo no me canso.` }
-        : { big: `¡${fmtDur(lateNow)} tarde!`, sub: `Van ${nags} avisos y voy a seguir. Solo la foto me calla.` },
-    done: { big: `¡Eso! A las ${rec ? fmtTime(new Date(rec.at).getHours(), new Date(rec.at).getMinutes()) : ''}`, sub: `${late <= ON_TIME ? 'Justo a tiempo' : `${fmtDur(late)} tarde, pero cuenta`}. Me callo hasta ${nextLabel} a las ${time}.` },
-    rest: { big: 'Hoy descansamos', sub: `Día ${cycleDay(s, today) - PACKS[s.pack].active + 1} de ${CYCLE - PACKS[s.pack].active} sin pastilla. Blíster nuevo ${nextLabel}.` },
+      ? { over: 'Ya es hora', big: one(time), sub: `Toca: ${what.toLowerCase()}. Mándame la foto del blíster y te dejo en paz.` }
+      : { over: 'Vas tarde', big: dur(lateNow), sub: `Van ${nags} avisos y voy a seguir. Solo la foto me calla.` },
+    done: { over: 'Tomada', big: one(rec ? fmtTime(new Date(rec.at).getHours(), new Date(rec.at).getMinutes()) : ''), sub: `${late <= ON_TIME ? 'Justo a tiempo' : `${fmtDur(late)} tarde, pero cuenta`}. Me callo hasta ${nextLabel} a las ${time}.` },
+    rest: { over: 'Descanso', big: one(`${restDay}`, `de ${CYCLE - PACKS[s.pack].active}`), sub: `Hoy no hay pastilla. Blíster nuevo ${nextLabel}.` },
   }[name];
 
   const left = total - cycleDay(s, today) - (rec ? 1 : 0);
-  const taken = total - left;
-  const packEnd = addDays(cycleStart(s, today), total - 1);
-  const week = [-6, -5, -4, -3, -2, -1, 0].map((o) => addDays(today, o));
+  const hasPlacebo = PACKS[s.pack].placebo > 0;
 
   return (
-    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 120 }}>
-      <View style={[ui.page, { paddingTop: top + space.md }]}>
-        <View>
-          <Txt v="label" c={color.muted}>{cap(fmtLong(today))}</Txt>
-          <Txt v="display">Hoy</Txt>
-        </View>
-
-        <View style={[ui.row, { alignItems: 'flex-end' }]}>
-          <Say style={{ flex: 1, marginBottom: space.lg }}>
-            <Txt v="h2" c={name === 'due' ? color.accent : color.ink}>{head.big}</Txt>
-            <Txt v="chip" c={color.muted} style={{ marginTop: 2 }}>{head.sub}</Txt>
-          </Say>
-          <View style={{ marginLeft: space.md }}><Mascot mood={name} size={104} /></View>
-        </View>
-
-        <Blister settings={s} records={records} today={today} accent={name === 'due' ? mood.due.bg : color.primary} onToday={onPhoto} onDay={onDay} />
-
-        {name === 'rest' ? null : rec ? (
-          <View style={[ui.row, { gap: space.sm }]}>
-            <Button label="Ver la foto" tone="ghost" onPress={() => onDay(today)} style={{ flex: 1, alignSelf: 'auto' }} />
-            <Button label="Repetir" tone="ghost" icon="camera" onPress={onPhoto} style={{ flex: 1, alignSelf: 'auto' }} />
-          </View>
-        ) : (
-          <Button testID="cta" label="Tomar la foto" icon="camera" onPress={onPhoto} style={name === 'due' ? { backgroundColor: mood.due.bg } : undefined} />
-        )}
-
-        {(!notifOk || missedYesterday) && (
-          <View style={ui.list}>
-            {!notifOk && (
-              <Press onPress={() => Linking.openSettings()} style={ui.li}>
-                <Ionicons name="notifications-off" size={22} color={mood.due.bg} />
-                <View style={{ flex: 1 }}>
-                  <Txt v="title">Me tienes silenciada</Txt>
-                  <Txt v="small" c={color.muted}>Activa los avisos en los ajustes del teléfono.</Txt>
-                </View>
-                <Ionicons name="chevron-forward" size={18} color={color.faint} />
-              </Press>
-            )}
-            {missedYesterday && (
-              <View style={[ui.li, !notifOk && ui.liSep]}>
-                <Ionicons name="alert-circle" size={22} color={mood.due.bg} />
-                <View style={{ flex: 1 }}>
-                  <Txt v="title">Ayer no vi tu foto</Txt>
-                  <Txt v="small" c={color.muted}>Si no la tomaste, revisa el instructivo de tu anticonceptivo.</Txt>
-                </View>
-              </View>
-            )}
-          </View>
-        )}
-
-        {/* Un solo resumen: la semana y lo que queda del blíster. */}
-        <View style={ui.list}>
-          <View style={{ paddingVertical: space.lg, gap: space.md }}>
-            <View style={ui.between}>
-              <Txt v="title">Esta semana</Txt>
-              <View style={[ui.row, { gap: 4 }]}>
-                <Ionicons name="flame" size={15} color={streak ? color.primary : color.faint} />
-                <Txt v="chip" c={color.muted}>{streak === 1 ? '1 día seguido' : `${streak} días seguidos`}</Txt>
-              </View>
-            </View>
-            <View style={ui.between}>
-              {week.map((d) => {
-                const r = records[d];
-                const off = kindOf(s, d) === 'rest' || diffDays(s.since, d) < 0;
-                const miss = !r && !off && d !== today;
-                const isToday = d === today;
-                return (
-                  <View key={d} style={{ alignItems: 'center', gap: 6 }}>
-                    <Txt v="small" c={isToday ? color.ink : color.muted} style={{ fontSize: 12, fontWeight: isToday ? '700' : '500' }}>{dow(d).slice(0, 1)}</Txt>
-                    <View style={[h.day, r && { backgroundColor: delayMin(r, s) <= ON_TIME ? mood.done.bg : '#FF9500' }, miss && { backgroundColor: mood.due.soft }, isToday && !r && !off && { borderWidth: 2, borderColor: color.primary }]}>
-                      {r ? <Ionicons name="checkmark" size={17} color="#fff" /> : miss ? <Ionicons name="close" size={15} color={mood.due.deep} /> : !isToday || off ? <View style={h.dot} /> : null}
-                    </View>
-                  </View>
-                );
-              })}
-            </View>
-          </View>
-          <View style={[ui.liSep, { paddingVertical: space.lg, gap: space.md }]}>
-            <View style={ui.between}>
-              <Txt v="title">{name === 'rest' ? 'Blíster terminado' : left === 1 ? 'Te queda 1' : `Te quedan ${left}`}</Txt>
-              <Txt v="chip" c={color.muted}>{name === 'rest' ? `nuevo ${nextLabel}` : `hasta el ${fmtDay(packEnd)}`}</Txt>
-            </View>
-            <View style={h.track}><View style={[h.fill, { width: `${Math.max(4, (taken / total) * 100)}%` }]} /></View>
-          </View>
-        </View>
+    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[ui.page, { paddingTop: top + space.xl, paddingBottom: space.xxl, flexGrow: 1 }]}>
+      <View style={ui.between}>
+        <Txt v="small" c={color.muted}>{cap(fmtLong(today))}</Txt>
+        <Txt v="small" c={color.muted}><Txt v="small" style={{ fontWeight: '800' }}>{streak}</Txt> {streak === 1 ? 'día seguido' : 'días seguidos'}</Txt>
       </View>
+
+      <View style={{ marginTop: space.lg }}>
+        <Txt v="over">{head.over}</Txt>
+        <View style={[ui.between, { alignItems: 'flex-end', marginTop: space.sm }]}>
+          <View style={{ flex: 1 }}>
+            {head.big.map(([n, unit]) => (
+              <Txt key={n + (unit ?? '')} v="mega" lines={1}>
+                {n}{unit ? <Txt v="display" style={{ letterSpacing: -1 }}> {unit}</Txt> : null}
+              </Txt>
+            ))}
+          </View>
+          <View style={{ marginBottom: 10, marginRight: 4 }}><Mascot mood={name} size={104} /></View>
+        </View>
+        <Txt v="body" c={color.muted} style={{ marginTop: space.md, maxWidth: 320 }}>{head.sub}</Txt>
+      </View>
+
+      <Blister
+        settings={s} records={records} today={today} onToday={onPhoto} onDay={onDay}
+        footer={(
+          <View style={[ui.between, { marginTop: space.lg, paddingHorizontal: space.sm }]}>
+            <Txt v="small" c={color.muted}>{name === 'rest' ? `Blíster nuevo ${nextLabel}` : left === 1 ? 'Queda 1' : `Quedan ${left}`}</Txt>
+            {hasPlacebo && (
+              <View style={[ui.row, { gap: 6 }]}>
+                <View style={h.key} />
+                <Txt v="small" c={color.muted}>Placebo</Txt>
+              </View>
+            )}
+          </View>
+        )}
+      />
+
+      {!notifOk && (
+        <Press onPress={() => Linking.openSettings()} style={h.note}>
+          <View style={{ flex: 1 }}>
+            <Txt v="title">Me tienes silenciada</Txt>
+            <Txt v="small" c={color.muted}>Activa los avisos en los ajustes del teléfono.</Txt>
+          </View>
+          <Ionicons name="arrow-forward" size={20} color={color.ink} />
+        </Press>
+      )}
+      {missedYesterday && (
+        <View style={h.note}>
+          <View style={{ flex: 1 }}>
+            <Txt v="title">Ayer no vi tu foto</Txt>
+            <Txt v="small" c={color.muted}>Si no la tomaste, revisa el instructivo de tu anticonceptivo.</Txt>
+          </View>
+        </View>
+      )}
+
+      <View style={{ flex: 1, minHeight: space.sm }} />
+      {name === 'rest' ? null : rec ? (
+        <View style={[ui.row, { gap: space.sm }]}>
+          <Button label="Ver la foto" tone="ghost" onPress={() => onDay(today)} style={{ flex: 1, alignSelf: 'auto' }} />
+          <Button label="Repetir" tone="ghost" onPress={onPhoto} style={{ flex: 1, alignSelf: 'auto' }} />
+        </View>
+      ) : (
+        <Button testID="cta" label="Tomar foto del blíster" onPress={onPhoto} />
+      )}
     </ScrollView>
   );
 }
 
+type Big = [string, string?][];
+
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1).toLowerCase();
 
 const h = StyleSheet.create({
-  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: color.line },
-  day: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  track: { height: 8, borderRadius: 4, backgroundColor: color.fill, overflow: 'hidden' },
-  fill: { height: '100%', borderRadius: 4, backgroundColor: color.primary },
+  key: { width: 14, height: 14, borderRadius: 7, backgroundColor: color.placebo },
+  note: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: color.card, borderRadius: 22, padding: space.lg },
 });
