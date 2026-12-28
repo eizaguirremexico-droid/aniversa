@@ -51,24 +51,24 @@ export function Blister({ settings: s, records, today, accent = color.primary, o
         <Svg width="100%" height="100%" viewBox={`0 0 ${W} ${H}`}>
           <Defs>
             <LinearGradient id="foil" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor="#ECEEF2" /><Stop offset="1" stopColor="#D8DBE2" />
+              <Stop offset="0" stopColor="#F3F4F7" /><Stop offset="1" stopColor="#E6E8ED" />
             </LinearGradient>
             <RadialGradient id="pill" cx="38%" cy="32%" r="75%">
-              <Stop offset="0" stopColor="#FFFFFF" /><Stop offset="0.6" stopColor="#FAFAFC" /><Stop offset="1" stopColor="#D2D6DE" />
+              <Stop offset="0" stopColor="#FFFFFF" /><Stop offset="0.7" stopColor="#FCFCFD" /><Stop offset="1" stopColor="#E4E7EC" />
             </RadialGradient>
             <RadialGradient id="placebo" cx="38%" cy="32%" r="75%">
-              <Stop offset="0" stopColor="#B4F2C4" /><Stop offset="0.6" stopColor="#5AD67A" /><Stop offset="1" stopColor="#2FA650" />
+              <Stop offset="0" stopColor="#C4F5D0" /><Stop offset="0.65" stopColor="#6EDB8A" /><Stop offset="1" stopColor="#4CC56C" />
             </RadialGradient>
             <RadialGradient id="well" cx="50%" cy="62%" r="62%">
-              <Stop offset="0" stopColor="#D3D6DD" /><Stop offset="0.8" stopColor="#C6CAD2" /><Stop offset="1" stopColor="#AEB3BE" />
+              <Stop offset="0" stopColor="#E2E4E9" /><Stop offset="0.75" stopColor="#DCDFE5" /><Stop offset="1" stopColor="#CFD3DA" />
             </RadialGradient>
             <RadialGradient id="shade" cx="50%" cy="50%" r="50%">
-              <Stop offset="0.5" stopColor="#000" stopOpacity="0.28" /><Stop offset="1" stopColor="#000" stopOpacity="0" />
+              <Stop offset="0.35" stopColor="#000" stopOpacity="0.1" /><Stop offset="1" stopColor="#000" stopOpacity="0" />
             </RadialGradient>
           </Defs>
           <Rect x={0} y={0} width={W} height={H} rx={44} fill="url(#foil)" />
           <Rect x={1} y={1} width={W - 2} height={H - 2} rx={43} fill="none" stroke="#FFFFFF" strokeWidth={2} />
-          {bandRow !== undefined && <Rect x={12} y={PAD + ROW * bandRow + 6} width={W - 24} height={ROW - 12} rx={(ROW - 12) / 2} fill="#000000" opacity={0.06} />}
+          {bandRow !== undefined && <Rect x={12} y={PAD + ROW * bandRow + 6} width={W - 24} height={ROW - 12} rx={(ROW - 12) / 2} fill="#000000" opacity={0.035} />}
           {cells.map((c) => {
             const x = cx(c.i), y = cy(c.r);
             if (c.kind === 'rest') return <Circle key={c.n} cx={x} cy={y} r={5} fill="#C7CAD1" />;
@@ -78,8 +78,8 @@ export function Blister({ settings: s, records, today, accent = color.primary, o
               );
             }
             return [
-              <Circle key={`d${c.n}`} cx={x} cy={y} r={R + 9} fill="#FFFFFF" opacity={0.7} />,
-              <Ellipse key={`s${c.n}`} cx={x + 2} cy={y + 9} rx={R + 6} ry={R + 3} fill="url(#shade)" />,
+              <Circle key={`d${c.n}`} cx={x} cy={y} r={R + 8} fill="#FFFFFF" opacity={0.45} />,
+              <Ellipse key={`s${c.n}`} cx={x + 1} cy={y + 7} rx={R + 9} ry={R + 7} fill="url(#shade)" />,
               <Circle key={`p${c.n}`} cx={x} cy={y} r={R} fill={c.kind === 'placebo' ? 'url(#placebo)' : 'url(#pill)'} />,
               <Ellipse key={`h${c.n}`} cx={x - 9} cy={y - 12} rx={10} ry={6} fill="#FFFFFF" opacity={c.kind === 'placebo' ? 0.45 : 0.9} transform={`rotate(-28 ${x - 9} ${y - 12})`} />,
             ];
