@@ -2,7 +2,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, Dimensions, Easing, Modal, Platform, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Modal, Platform, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle, useWindowDimensions } from 'react-native';
 import { color, maxWidth, radius, space, type, type TypeName } from './theme';
 
 export type IconName = keyof typeof Ionicons.glyphMap;
@@ -70,7 +70,7 @@ export function Backdrop({ tint = color.paper }: { tint?: string }) {
   const [base, setBase] = useState(tint);
   const grow = useRef(new Animated.Value(1)).current;
   const calm = useReducedMotion();
-  const { width, height } = Dimensions.get('window');
+  const { width, height } = useWindowDimensions(); // sigue al teléfono si se pliega o gira
   const d = Math.hypot(width, height) * 2.1;
 
   useEffect(() => {

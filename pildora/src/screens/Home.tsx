@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Linking, ScrollView, StyleSheet, View } from 'react-native';
+import { Linking, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Blister } from '../Blister';
 import {
@@ -61,16 +61,17 @@ export function Home({ settings: s, records, today, now, notifOk, onPhoto, onDay
     rest: { over: 'Descanso', big: one(`${restDay}`, `de ${CYCLE - PACKS[s.pack].active}`), sub: `Hoy no hay pastilla. Blíster nuevo ${nextLabel}.` },
   }[name];
 
+  const wide = useWindowDimensions().width >= 700;
   const left = total - cycleDay(s, today) - (rec ? 1 : 0);
   const hasPlacebo = PACKS[s.pack].placebo > 0;
 
-  return (
-    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[ui.page, { paddingTop: top + space.xl, paddingBottom: space.xxl, flexGrow: 1 }]}>
+  const topbar = (
       <Rise style={ui.between}>
         <Txt v="small" c={color.muted}>{cap(fmtLong(today))}</Txt>
         <Txt v="small" c={color.muted}><Txt v="small" style={{ fontWeight: '800' }}>{streak}</Txt> {streak === 1 ? 'día seguido' : 'días seguidos'}</Txt>
       </Rise>
-
+  );
+  const hero = (
       <Rise delay={60} style={{ marginTop: space.lg }}>
         <Rise key={head.over} from={10}><Txt v="over">{head.over}</Txt></Rise>
         <View style={[ui.between, { alignItems: 'flex-end', marginTop: space.sm }]}>
@@ -85,7 +86,8 @@ export function Home({ settings: s, records, today, now, notifOk, onPhoto, onDay
         </View>
         <Txt v="body" c={color.muted} style={{ marginTop: space.md, maxWidth: 320 }}>{head.sub}</Txt>
       </Rise>
-
+  );
+  const pack = (
       <Rise delay={130}>
       <Blister
         settings={s} records={records} today={today} onToday={onPhoto} onDay={onDay}
@@ -102,7 +104,9 @@ export function Home({ settings: s, records, today, now, notifOk, onPhoto, onDay
         )}
       />
       </Rise>
-
+  );
+  const notes = (
+    <>
       {!notifOk && (
         <Press onPress={() => Linking.openSettings()} style={h.note}>
           <View style={{ flex: 1 }}>
@@ -120,8 +124,9 @@ export function Home({ settings: s, records, today, now, notifOk, onPhoto, onDay
           </View>
         </View>
       )}
-
-      <View style={{ flex: 1, minHeight: space.sm }} />
+    </>
+  );
+  const cta = (
       <Rise delay={220} from={30}>
       {name === 'rest' ? null : rec ? (
         <View style={[ui.row, { gap: space.sm }]}>
@@ -132,6 +137,30 @@ export function Home({ settings: s, records, today, now, notifOk, onPhoto, onDay
         <Button testID="cta" label="Tomar foto del blíster" onPress={onPhoto} />
       )}
       </Rise>
+  );
+
+  // Pantalla ancha (teléfono plegable abierto, tableta): dos columnas, el
+  // estado y la acción a la izquierda y el blíster a la derecha.
+  if (wide) {
+    return (
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[ui.page, { maxWidth: 1040, paddingTop: top + space.xl, paddingBottom: space.xxl, flexGrow: 1 }]}>
+        {topbar}
+        <View style={{ flex: 1, flexDirection: 'row', gap: space.xxxl, alignItems: 'center' }}>
+          <View style={{ flex: 1, gap: space.xl }}>{hero}{cta}</View>
+          <View style={{ flex: 1, gap: space.lg }}>{pack}{notes}</View>
+        </View>
+      </ScrollView>
+    );
+  }
+
+  return (
+    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[ui.page, { paddingTop: top + space.xl, paddingBottom: space.xxl, flexGrow: 1 }]}>
+      {topbar}
+      {hero}
+      {pack}
+      {notes}
+      <View style={{ flex: 1, minHeight: space.sm }} />
+      {cta}
     </ScrollView>
   );
 }

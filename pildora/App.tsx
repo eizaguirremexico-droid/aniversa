@@ -122,6 +122,7 @@ function Main() {
 
 
       {/* Pestañas: solo texto y una marca, igual en cualquier teléfono. */}
+      <View style={{ borderTopWidth: 1.5, borderTopColor: color.line }}>
       <View style={[st.bar, { paddingBottom: insets.bottom }]} onLayout={(e) => setBarW(e.nativeEvent.layout.width)}>
         <Animated.View style={[st.mark, { left: barW / 6 - 11, transform: [{ translateX: slide.interpolate({ inputRange: [0, 2], outputRange: [0, (barW / 3) * 2] }) }] }]} />
         {TABS.map((t) => {
@@ -132,6 +133,7 @@ function Main() {
             </Press>
           );
         })}
+      </View>
       </View>
 
       <Capture
@@ -164,7 +166,7 @@ function Main() {
 }
 
 const st = StyleSheet.create({
-  bar: { flexDirection: 'row', borderTopWidth: 1.5, borderTopColor: color.line },
+  bar: { flexDirection: 'row', width: '100%', maxWidth: 560, alignSelf: 'center' },
   tab: { flex: 1, height: 64, alignItems: 'center', justifyContent: 'center', gap: 8 },
   mark: { position: 'absolute', top: 12, width: 22, height: 4, borderRadius: 2, backgroundColor: color.ink },
   photo: { width: '100%', aspectRatio: 1.25, borderRadius: radius.md, backgroundColor: color.fill },

@@ -7,8 +7,17 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": false,
-      "bundleIdentifier": "com.pildoraaldia.app"
+      "supportsTablet": true,
+      "bundleIdentifier": "com.pildoraaldia.app",
+      "buildNumber": "1",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "CFBundleDevelopmentRegion": "es",
+        "CFBundleAllowMixedLocalizations": true
+      },
+      "entitlements": {
+        "com.apple.developer.usernotifications.time-sensitive": true
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -30,7 +39,7 @@
       [
         "expo-notifications",
         {
-          "color": "#1D1128"
+          "color": "#17112B"
         }
       ],
       [
@@ -58,6 +67,6 @@
         }
       ]
     ],
-    "backgroundColor": "#FFF7EC"
+    "backgroundColor": "#C9B6FF"
   }
 }
