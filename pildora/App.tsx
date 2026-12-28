@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, AppState, Image, StyleSheet, View } from 'react-native';
+import { Alert, Animated, AppState, Image, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ensurePermission, reschedule } from './src/notify';
 import { ON_TIME, type Records, type Settings, addDays, cycleDay, dayKey, delayMin, fmtDay, fmtDur, fmtLong, fmtTime, kindOf, nextPillDay } from './src/pack';
@@ -12,7 +12,7 @@ import { Onboarding } from './src/screens/Onboarding';
 import { SettingsScreen } from './src/screens/Settings';
 import { dropPhoto, keepPhoto, loadAll, photoUri, saveRecords, saveSettings } from './src/store';
 import { color, mood, radius, shadow, space } from './src/theme';
-import { Backdrop, Chip, Press, Sheet, Txt, ui, type IconName } from './src/ui';
+import { Backdrop, Chip, Press, Rise, Sheet, Txt, nativeDriver, ui, type IconName } from './src/ui';
 
 type Tab = 'hoy' | 'calendario' | 'ajustes';
 const TABS: { key: Tab; label: string; icon: IconName }[] = [
@@ -33,6 +33,8 @@ function Main() {
   const [now, setNow] = useState(new Date());
   const [notifOk, setNotifOk] = useState(true);
   const [camera, setCamera] = useState(false);
+  const [barW, setBarW] = useState(0);
+  const slide = useRef(new Animated.Value(0)).current;
   const [detail, setDetail] = useState<string | null>(null);
   const today = dayKey(now);
   const live = useRef({ settings, records });
@@ -87,6 +89,11 @@ function Main() {
     }
   };
 
+  // La marca de la pestaña activa se desliza con rebote.
+  useEffect(() => {
+    Animated.spring(slide, { toValue: TABS.findIndex((x) => x.key === tab), useNativeDriver: nativeDriver, speed: 14, bounciness: 9 }).start();
+  }, [tab, slide]);
+
   if (!settings) return <View style={{ flex: 1, backgroundColor: color.paper }} />;
   if (!settings.configured) {
     return (
@@ -107,21 +114,21 @@ function Main() {
     <View style={{ flex: 1, backgroundColor: color.paper }}>
       <Backdrop tint={mood[tab === 'hoy' ? moodOf(s, records, today, now) : 'wait'].bg} />
       <StatusBar style="dark" />
-      <View style={{ flex: 1 }}>
+      <Rise key={tab} from={14} style={{ flex: 1 }}>
       {tab === 'hoy' && <Home settings={s} records={records} today={today} now={now} notifOk={notifOk} onPhoto={() => setCamera(true)} onDay={setDetail} />}
       {tab === 'calendario' && <Calendar settings={s} records={records} today={today} onDay={setDetail} />}
       {tab === 'ajustes' && <SettingsScreen settings={s} today={today} notifOk={notifOk} onSave={updateSettings} />}
-      </View>
+      </Rise>
 
 
       {/* Pestañas: solo texto y una marca, igual en cualquier teléfono. */}
-      <View style={[st.bar, { paddingBottom: insets.bottom }]}>
+      <View style={[st.bar, { paddingBottom: insets.bottom }]} onLayout={(e) => setBarW(e.nativeEvent.layout.width)}>
+        <Animated.View style={[st.mark, { left: barW / 6 - 11, transform: [{ translateX: slide.interpolate({ inputRange: [0, 2], outputRange: [0, (barW / 3) * 2] }) }] }]} />
         {TABS.map((t) => {
           const on = tab === t.key;
           return (
             <Press key={t.key} testID={`tab-${t.key}`} onPress={() => setTab(t.key)} style={st.tab}>
-              <View style={[st.mark, on && { backgroundColor: color.ink }]} />
-              <Txt v="small" c={on ? color.ink : color.muted} style={{ fontWeight: on ? '800' : '600' }}>{t.label}</Txt>
+              <Txt v="small" c={on ? color.ink : color.muted} style={{ fontWeight: on ? '800' : '600', marginTop: 12 }}>{t.label}</Txt>
             </Press>
           );
         })}
@@ -156,6 +163,6 @@ function Main() {
 const st = StyleSheet.create({
   bar: { flexDirection: 'row', borderTopWidth: 1.5, borderTopColor: color.line },
   tab: { flex: 1, height: 64, alignItems: 'center', justifyContent: 'center', gap: 8 },
-  mark: { width: 22, height: 4, borderRadius: 2 },
+  mark: { position: 'absolute', top: 12, width: 22, height: 4, borderRadius: 2, backgroundColor: color.ink },
   photo: { width: '100%', aspectRatio: 1.25, borderRadius: radius.md, backgroundColor: color.fill },
 });

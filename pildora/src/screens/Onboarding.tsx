@@ -1,11 +1,11 @@
-import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
-import { Mascot, Say } from '../Mascot';
+import { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, ScrollView, StyleSheet, View } from 'react-native';
+import { Mascot } from '../Mascot';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IntervalEditor, PackEditor, PillEditor, TimeEditor } from '../editors';
 import { type Settings } from '../pack';
 import { color, maxWidth, mood, radius, space } from '../theme';
-import { Backdrop, Button, IconBtn, Txt, ui } from '../ui';
+import { Backdrop, Button, IconBtn, Rise, Txt, ui } from '../ui';
 
 const STEPS = [
   { title: '¿A qué hora tomas tu pastilla?', sub: 'Te aviso todos los días a esa hora.', Editor: TimeEditor },
@@ -25,18 +25,18 @@ export function Onboarding({ initial, today, onDone }: { initial: Settings; toda
       <View style={[o.welcome, { paddingTop: insets.top + space.xxl, paddingBottom: insets.bottom + space.lg }]}>
         <Backdrop />
         <View style={[o.inner, { flex: 1, justifyContent: 'center', alignItems: 'center' }]}>
-          <Say tail="bottom" style={{ alignSelf: 'stretch' }}>
+          <Rise style={{ alignSelf: 'stretch' }}>
             <Txt v="h1" center>¡Hola! Soy Pili.</Txt>
             <Txt v="body" c={color.muted} center style={{ marginTop: space.xs }}>
               Te aviso a la hora de tu pastilla. Si no me haces caso, insisto. Y solo me callo cuando veo la foto de tu blíster.
             </Txt>
-          </Say>
-          <View style={{ marginTop: space.xl }}><Mascot mood="done" size={190} /></View>
+          </Rise>
+          <Rise delay={140} from={40} style={{ marginTop: space.xl }}><Mascot mood="done" size={190} /></Rise>
         </View>
-        <View style={o.inner}>
+        <Rise delay={280} from={30} style={o.inner}>
           <Button label="Empezar" onPress={() => setI(0)} />
           <Txt v="small" c={color.muted} center style={{ marginTop: space.md }}>Son cuatro preguntas. Tus fotos no salen del teléfono.</Txt>
-        </View>
+        </Rise>
       </View>
     );
   }
@@ -49,14 +49,18 @@ export function Onboarding({ initial, today, onDone }: { initial: Settings; toda
       <View style={o.top}>
         <IconBtn name="arrow-back" size={40} onPress={() => setI(i - 1)} />
         <View style={o.bar}>
-          {STEPS.map((_, k) => <View key={k} style={[o.seg, k <= i && { backgroundColor: color.primary }]} />)}
+          {STEPS.map((_, k) => <Seg key={k} on={k <= i} />)}
         </View>
         <Txt v="chip" c={color.muted}>{i + 1}/{STEPS.length}</Txt>
       </View>
       <ScrollView contentContainerStyle={[ui.page, { paddingTop: space.md, paddingBottom: space.xxl }]} showsVerticalScrollIndicator={false}>
-        <Txt v="h1">{title}</Txt>
-        <Txt v="body" c={color.muted} style={{ marginTop: -space.sm, marginBottom: space.xs }}>{sub}</Txt>
-        <Editor value={d} today={today} onChange={(patch) => setD({ ...d, ...patch })} />
+        <Rise key={`t${i}`} from={22} style={{ gap: space.md }}>
+          <Txt v="h1">{title}</Txt>
+          <Txt v="body" c={color.muted} style={{ marginTop: -space.sm, marginBottom: space.xs }}>{sub}</Txt>
+        </Rise>
+        <Rise key={`e${i}`} delay={90} from={30} style={{ gap: space.md }}>
+          <Editor value={d} today={today} onChange={(patch) => setD({ ...d, ...patch })} />
+        </Rise>
       </ScrollView>
       <View style={[o.footer, { paddingBottom: insets.bottom + space.md }]}>
         <Button
@@ -64,6 +68,19 @@ export function Onboarding({ initial, today, onDone }: { initial: Settings; toda
                     onPress={() => (last ? onDone({ ...d, configured: true, since: today }) : setI(i + 1))}
         />
       </View>
+    </View>
+  );
+}
+
+/** Un tramo de la barra de avance: se llena de izquierda a derecha. */
+function Seg({ on }: { on: boolean }) {
+  const v = useRef(new Animated.Value(on ? 1 : 0)).current;
+  useEffect(() => {
+    Animated.timing(v, { toValue: on ? 1 : 0, duration: 380, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
+  }, [on, v]);
+  return (
+    <View style={[o.seg, { overflow: 'hidden' }]}>
+      <Animated.View style={{ height: 4, backgroundColor: color.primary, width: v.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }} />
     </View>
   );
 }

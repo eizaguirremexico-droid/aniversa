@@ -19,6 +19,9 @@ export function Blister({ settings: s, records, today, onToday, onDay, footer }:
 }) {
   const start = cycleStart(s, today);
   const pulse = useRef(new Animated.Value(0)).current;
+  const wave = useRef(new Animated.Value(0)).current;
+  const tick = useRef(new Animated.Value(1)).current;
+  const wasPending = useRef<boolean | null>(null);
   const calm = useReducedMotion();
   const pending = kindOf(s, today) !== 'rest' && !records[today];
 
@@ -28,6 +31,26 @@ export function Blister({ settings: s, records, today, onToday, onDay, footer }:
     loop.start();
     return () => loop.stop();
   }, [pending, calm, pulse]);
+
+  useEffect(() => {
+    if (calm) { wave.setValue(1); return; }
+    Animated.timing(wave, { toValue: 1, duration: 900, delay: 160, easing: Easing.linear, useNativeDriver: nativeDriver }).start();
+  }, [calm, wave]);
+
+  // Al registrarse la de hoy, la palomita salta.
+  useEffect(() => {
+    if (wasPending.current === true && !pending && !calm) {
+      tick.setValue(0.3);
+      Animated.spring(tick, { toValue: 1, useNativeDriver: nativeDriver, speed: 8, bounciness: 20 }).start();
+    }
+    wasPending.current = pending;
+  }, [pending, calm, tick]);
+
+  // Cada pastilla aparece un poco después de la anterior, con un pequeño rebote.
+  const pop = (n: number) => {
+    const a = (n / 28) * 0.66;
+    return { transform: [{ scale: wave.interpolate({ inputRange: [0, a, a + 0.2, a + 0.34, 1], outputRange: [0, 0, 1.18, 1, 1] }) }] };
+  };
 
   const letter = (d: string) => { const n = dow(d); return n.startsWith('MI') ? 'X' : n.charAt(0); };
 
@@ -58,7 +81,7 @@ export function Blister({ settings: s, records, today, onToday, onDay, footer }:
                   <View style={[b.dot, b.now, b.full]}><Txt v="small" c="#fff" style={b.num}>{n + 1}</Txt></View>
                 </View>
               );
-            } else if (isToday) dot = <View style={[b.dot, b.now, b.full]}><Ionicons name="checkmark" size={22} color="#fff" /></View>;
+            } else if (isToday) dot = <Animated.View style={[b.dot, b.now, b.full, { transform: [{ scale: tick }] }]}><Ionicons name="checkmark" size={22} color="#fff" /></Animated.View>;
             else if (taken) dot = <View style={[b.dot, b.full]} />;
             else if (missed) dot = <View style={[b.dot, b.missed]}><Ionicons name="close" size={18} color={color.accent} /></View>;
             else if (kind === 'placebo') dot = <View style={[b.dot, b.placebo]} />;
@@ -66,9 +89,9 @@ export function Blister({ settings: s, records, today, onToday, onDay, footer }:
 
             const tap = isToday && pending ? onToday : rec ? () => onDay?.(d) : undefined;
             return (
-              <View key={i} style={b.cell}>
+              <Animated.View key={i} style={[b.cell, pop(n)]}>
                 {tap ? <Press testID={isToday && pending ? 'pill-today' : undefined} onPress={tap} style={b.hit}>{dot}</Press> : <View style={b.hit}>{dot}</View>}
-              </View>
+              </Animated.View>
             );
           })}
         </View>

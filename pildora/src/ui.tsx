@@ -2,7 +2,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, Modal, Platform, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { AccessibilityInfo, Animated, Dimensions, Easing, Modal, Platform, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { color, maxWidth, radius, space, type, type TypeName } from './theme';
 
 export type IconName = keyof typeof Ionicons.glyphMap;
@@ -35,10 +35,11 @@ export function Press({ onPress, onPressIn, onPressOut, children, style, disable
   onPress?: () => void; onPressIn?: () => void; onPressOut?: () => void; children: ReactNode; style?: StyleProp<ViewStyle>; disabled?: boolean; testID?: string; quiet?: boolean; lip?: number;
 }) {
   const s = useRef(new Animated.Value(0)).current;
-  const to = (v: number) => Animated.timing(s, { toValue: v, duration: 70, useNativeDriver: nativeDriver }).start();
+  // Baja rápido y regresa con rebote: se siente como un botón físico.
+  const to = (v: number) => Animated.spring(s, { toValue: v, useNativeDriver: nativeDriver, speed: v ? 60 : 16, bounciness: v ? 0 : 14 }).start();
   const transform = lip
     ? [{ translateY: s.interpolate({ inputRange: [0, 1], outputRange: [0, lip - 1] }) }]
-    : [{ scale: s.interpolate({ inputRange: [0, 1], outputRange: [1, 0.96] }) }];
+    : [{ scale: s.interpolate({ inputRange: [0, 1], outputRange: [1, 0.94] }) }];
   return (
     <AnimatedPressable
       testID={testID}
@@ -61,9 +62,59 @@ const TONES = {
   dark: { bg: color.ink, fg: '#FFFFFF' },
 } as const;
 
-/** Fondo de la pantalla: un solo color plano. */
+/**
+ * Fondo de la pantalla: un solo color plano. Cuando cambia, el color nuevo
+ * crece como una mancha desde abajo (donde está el botón) hasta cubrirlo todo.
+ */
 export function Backdrop({ tint = color.paper }: { tint?: string }) {
-  return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: tint }]} />;
+  const [base, setBase] = useState(tint);
+  const grow = useRef(new Animated.Value(1)).current;
+  const calm = useReducedMotion();
+  const { width, height } = Dimensions.get('window');
+  const d = Math.hypot(width, height) * 2.1;
+
+  useEffect(() => {
+    if (tint === base) return;
+    if (calm) { setBase(tint); return; }
+    grow.setValue(0);
+    Animated.timing(grow, { toValue: 1, duration: 620, easing: Easing.bezier(0.22, 1, 0.36, 1), useNativeDriver: nativeDriver }).start(({ finished }) => finished && setBase(tint));
+  }, [tint]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: base, overflow: 'hidden' }]}>
+      {tint !== base && (
+        <Animated.View style={{ position: 'absolute', width: d, height: d, borderRadius: d / 2, left: width / 2 - d / 2, top: height - 90 - d / 2, backgroundColor: tint, transform: [{ scale: grow }] }} />
+      )}
+    </View>
+  );
+}
+
+/** Entrada: la pieza sube unos puntos y aparece. `delay` las escalona. */
+export function Rise({ children, delay = 0, from = 18, style }: { children: ReactNode; delay?: number; from?: number; style?: StyleProp<ViewStyle> }) {
+  const v = useRef(new Animated.Value(0)).current;
+  const calm = useReducedMotion();
+  useEffect(() => {
+    const a = Animated.timing(v, { toValue: 1, duration: 520, delay, easing: Easing.bezier(0.22, 1, 0.36, 1), useNativeDriver: nativeDriver });
+    a.start();
+    return () => a.stop();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <Animated.View style={[style, { opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [calm ? 0 : from, 0] }) }] }]}>
+      {children}
+    </Animated.View>
+  );
+}
+
+/** Número que cuenta hasta su valor. */
+export function Count({ to, v = 'mega', ms = 700 }: { to: number; v?: TypeName; ms?: number }) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    const a = new Animated.Value(0);
+    const id = a.addListener(({ value }) => setN(Math.round(value)));
+    Animated.timing(a, { toValue: to, duration: ms, delay: 250, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
+    return () => a.removeListener(id);
+  }, [to, ms]);
+  return <Txt v={v} center>{n}</Txt>;
 }
 
 export function Button({ label, icon, onPress, tone = 'ink', style, testID }: { label: string; icon?: IconName; onPress: () => void; tone?: keyof typeof TONES; style?: StyleProp<ViewStyle>; testID?: string }) {

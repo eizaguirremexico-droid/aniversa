@@ -5,9 +5,9 @@ import * as ImagePicker from 'expo-image-picker';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Image, Linking, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Mascot, Say } from '../Mascot';
+import { Mascot } from '../Mascot';
 import { color, maxWidth, mood, radius, space } from '../theme';
-import { Backdrop, Button, Chip, IconBtn, Press, Txt, haptic, nativeDriver, ui } from '../ui';
+import { Backdrop, Button, Chip, Count, IconBtn, Press, Rise, Txt, haptic, nativeDriver, ui } from '../ui';
 
 type P = {
   visible: boolean;
@@ -133,25 +133,51 @@ export function Capture(p: P) {
 }
 
 /** Pili celebra y la racha crece. */
+// Confeti plano: puntos y pastillitas que salen del centro y caen.
+const BITS = Array.from({ length: 18 }, (_, i) => {
+  const ang = (i / 18) * Math.PI * 2 + (i % 2) * 0.3;
+  const far = 150 + (i % 5) * 34;
+  return { x: Math.cos(ang) * far, y: Math.sin(ang) * far - 60, c: ['#17112B', '#FFFFFF', '#C9B6FF', '#FFD36B'][i % 4], w: i % 3 === 0 ? 22 : 12, r: `${(i * 47) % 180}deg` };
+});
+
 function Celebrate({ streak, nextLabel, onClose }: { streak: number; nextLabel: string; onClose: () => void }) {
   const pop = useRef(new Animated.Value(0)).current;
+  const burst = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     haptic.win();
     Animated.spring(pop, { toValue: 1, useNativeDriver: nativeDriver, bounciness: 14, speed: 10 }).start();
+    Animated.timing(burst, { toValue: 1, duration: 1500, delay: 120, easing: Easing.out(Easing.cubic), useNativeDriver: nativeDriver }).start();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <View style={c.party}>
       <Backdrop tint={mood.done.soft} />
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch' }}>
-        <Say tail="bottom"><Txt v="title" center>¡Eso! Ya me callo hasta {nextLabel}.</Txt></Say>
-        <View style={{ marginTop: space.lg }}><Mascot mood="done" size={170} /></View>
-        <Animated.View style={{ alignItems: 'center', transform: [{ scale: pop }] }}>
-          <Txt v="mega" center>{streak}</Txt>
-          <Txt v="h1" center style={{ marginTop: -space.sm }}>{streak === 1 ? 'día de racha' : 'días de racha'}</Txt>
-        </Animated.View>
+        <View pointerEvents="none" style={{ position: 'absolute', width: 0, height: 0 }}>
+          {BITS.map((p, i) => (
+            <Animated.View
+              key={i}
+              style={{
+                position: 'absolute', width: p.w, height: 12, borderRadius: 6, backgroundColor: p.c,
+                opacity: burst.interpolate({ inputRange: [0, 0.08, 0.7, 1], outputRange: [0, 1, 1, 0] }),
+                transform: [
+                  { translateX: burst.interpolate({ inputRange: [0, 1], outputRange: [0, p.x] }) },
+                  { translateY: burst.interpolate({ inputRange: [0, 0.55, 1], outputRange: [0, p.y, p.y + 90] }) },
+                  { rotate: burst.interpolate({ inputRange: [0, 1], outputRange: ['0deg', p.r] }) },
+                ],
+              }}
+            />
+          ))}
+        </View>
+        <Rise delay={80}><Txt v="over" center>Tomada</Txt></Rise>
+        <Animated.View style={{ marginTop: space.lg, transform: [{ scale: pop }] }}><Mascot mood="done" size={170} /></Animated.View>
+        <Rise delay={200} style={{ alignItems: 'center', marginTop: space.lg }}>
+          <Count to={streak} />
+          <Txt v="h1" center style={{ marginTop: -space.xs }}>{streak === 1 ? 'día de racha' : 'días de racha'}</Txt>
+          <Txt v="body" c={color.muted} center style={{ marginTop: space.md }}>Ya me callo hasta {nextLabel}.</Txt>
+        </Rise>
       </View>
-      <Button testID="party-close" label="Seguir" onPress={onClose} />
+      <Rise delay={420} from={30} style={{ alignSelf: 'stretch' }}><Button testID="party-close" label="Seguir" onPress={onClose} /></Rise>
     </View>
   );
 }

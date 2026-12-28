@@ -8,7 +8,7 @@ import {
 import { slots } from '../plan';
 import { Mascot } from '../Mascot';
 import { color, space, type MoodName } from '../theme';
-import { Button, Press, Txt, ui } from '../ui';
+import { Button, Press, Txt, ui, Rise } from '../ui';
 
 export const streakOf = (s: Settings, records: Records, today: string) => {
   let n = 0;
@@ -66,26 +66,27 @@ export function Home({ settings: s, records, today, now, notifOk, onPhoto, onDay
 
   return (
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[ui.page, { paddingTop: top + space.xl, paddingBottom: space.xxl, flexGrow: 1 }]}>
-      <View style={ui.between}>
+      <Rise style={ui.between}>
         <Txt v="small" c={color.muted}>{cap(fmtLong(today))}</Txt>
         <Txt v="small" c={color.muted}><Txt v="small" style={{ fontWeight: '800' }}>{streak}</Txt> {streak === 1 ? 'día seguido' : 'días seguidos'}</Txt>
-      </View>
+      </Rise>
 
-      <View style={{ marginTop: space.lg }}>
-        <Txt v="over">{head.over}</Txt>
+      <Rise delay={60} style={{ marginTop: space.lg }}>
+        <Rise key={head.over} from={10}><Txt v="over">{head.over}</Txt></Rise>
         <View style={[ui.between, { alignItems: 'flex-end', marginTop: space.sm }]}>
-          <View style={{ flex: 1 }}>
+          <Rise key={head.big.map((x) => x.join('')).join('|')} from={28} style={{ flex: 1 }}>
             {head.big.map(([n, unit]) => (
               <Txt key={n + (unit ?? '')} v="mega" lines={1}>
                 {n}{unit ? <Txt v="display" style={{ letterSpacing: -1 }}> {unit}</Txt> : null}
               </Txt>
             ))}
-          </View>
+          </Rise>
           <View style={{ marginBottom: 10, marginRight: 4 }}><Mascot mood={name} size={104} /></View>
         </View>
         <Txt v="body" c={color.muted} style={{ marginTop: space.md, maxWidth: 320 }}>{head.sub}</Txt>
-      </View>
+      </Rise>
 
+      <Rise delay={130}>
       <Blister
         settings={s} records={records} today={today} onToday={onPhoto} onDay={onDay}
         footer={(
@@ -100,6 +101,7 @@ export function Home({ settings: s, records, today, now, notifOk, onPhoto, onDay
           </View>
         )}
       />
+      </Rise>
 
       {!notifOk && (
         <Press onPress={() => Linking.openSettings()} style={h.note}>
@@ -120,6 +122,7 @@ export function Home({ settings: s, records, today, now, notifOk, onPhoto, onDay
       )}
 
       <View style={{ flex: 1, minHeight: space.sm }} />
+      <Rise delay={220} from={30}>
       {name === 'rest' ? null : rec ? (
         <View style={[ui.row, { gap: space.sm }]}>
           <Button label="Ver la foto" tone="ghost" onPress={() => onDay(today)} style={{ flex: 1, alignSelf: 'auto' }} />
@@ -128,6 +131,7 @@ export function Home({ settings: s, records, today, now, notifOk, onPhoto, onDay
       ) : (
         <Button testID="cta" label="Tomar foto del blíster" onPress={onPhoto} />
       )}
+      </Rise>
     </ScrollView>
   );
 }

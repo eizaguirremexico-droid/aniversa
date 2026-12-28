@@ -2,10 +2,10 @@
 // todo lo dice con los ojos (parpadea, voltea, frunce, sonríe) y con cómo se
 // mueve el cuerpo.
 import { useEffect, useRef } from 'react';
-import { Animated, Easing, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Animated, Easing, Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
 import type { ReactNode } from 'react';
 import { color, type MoodName } from './theme';
-import { nativeDriver, useReducedMotion } from './ui';
+import { haptic, nativeDriver, useReducedMotion } from './ui';
 
 const INK = color.ink;
 const SKIN = '#FFFFFF';
@@ -37,6 +37,7 @@ export function Mascot({ mood, size = 104, still }: { mood: MoodName; size?: num
   const body = useRef(new Animated.Value(0)).current;
   const blink = useRef(new Animated.Value(0)).current;
   const look = useRef(new Animated.Value(0)).current;
+  const poke = useRef(new Animated.Value(0)).current;
   const calm = useReducedMotion();
   const w = size * 0.6;
   const k = w / 100; // las medidas de los ojos están pensadas para 100 de ancho
@@ -67,7 +68,22 @@ export function Mascot({ mood, size = 104, still }: { mood: MoodName; size?: num
       ? [{ translateY: body.interpolate({ inputRange: [0, 1], outputRange: [0, -size * 0.1] }) }]
       : [{ scaleY: body.interpolate({ inputRange: [0, 1], outputRange: [1, 1.035] }) }];
 
+  // Si la picas, se aplasta, rebota y parpadea.
+  const onPoke = () => {
+    haptic.thud();
+    poke.setValue(1);
+    Animated.spring(poke, { toValue: 0, useNativeDriver: nativeDriver, speed: 9, bounciness: 22 }).start();
+    Animated.sequence([Animated.timing(blink, { toValue: 1, duration: 60, useNativeDriver: nativeDriver }), Animated.timing(blink, { toValue: 0, duration: 140, useNativeDriver: nativeDriver })]).start();
+  };
+  const squash = [
+    { translateY: poke.interpolate({ inputRange: [0, 1], outputRange: [0, size * 0.09] }) },
+    { scaleY: poke.interpolate({ inputRange: [0, 1], outputRange: [1, 0.82] }) },
+    { scaleX: poke.interpolate({ inputRange: [0, 1], outputRange: [1, 1.14] }) },
+  ];
+
   return (
+    <Pressable onPress={onPoke} hitSlop={10} accessibilityLabel="Pili">
+    <Animated.View style={{ transform: squash }}>
     <Animated.View style={{ width: w, height: size, borderRadius: w / 2, backgroundColor: SKIN, overflow: 'hidden', transform }}>
       <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '42%', backgroundColor: INK }} />
       <Animated.View
@@ -84,6 +100,8 @@ export function Mascot({ mood, size = 104, still }: { mood: MoodName; size?: num
         ))}
       </Animated.View>
     </Animated.View>
+    </Animated.View>
+    </Pressable>
   );
 }
 
