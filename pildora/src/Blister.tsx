@@ -3,7 +3,7 @@ import { Animated, Easing, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { type Records, type Settings, addDays, cycleStart, diffDays, dow, kindOf } from './pack';
 import { color } from './theme';
-import { Press, Txt, nativeDriver } from './ui';
+import { Press, Txt, nativeDriver, useReducedMotion } from './ui';
 
 const W = 700; // 7 columnas de 100
 const PAD = 26;
@@ -24,12 +24,13 @@ export function Blister({ settings: s, records, today, accent = color.primary, o
   const pulse = useRef(new Animated.Value(0)).current;
   const pending = kindOf(s, today) !== 'rest' && !records[today];
 
+  const calm = useReducedMotion();
   useEffect(() => {
-    if (!pending) return;
+    if (!pending || calm) return;
     const loop = Animated.loop(Animated.timing(pulse, { toValue: 1, duration: 1600, easing: Easing.out(Easing.quad), useNativeDriver: nativeDriver }));
     loop.start();
     return () => loop.stop();
-  }, [pending, pulse]);
+  }, [pending, calm, pulse]);
 
   const cells = Array.from({ length: 28 }, (_, n) => {
     const d = addDays(start, n);

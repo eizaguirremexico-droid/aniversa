@@ -1,12 +1,23 @@
 // Componentes base del sistema de diseño. Las pantallas solo componen estos.
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { useRef, type ReactNode } from 'react';
-import { Animated, Modal, Platform, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { AccessibilityInfo, Animated, Modal, Platform, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { color, maxWidth, radius, space, type, type TypeName } from './theme';
 
 export type IconName = keyof typeof Ionicons.glyphMap;
 export const nativeDriver = Platform.OS !== 'web';
+
+/** Verdadero si la persona pidió reducir el movimiento en su teléfono. */
+export function useReducedMotion() {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    AccessibilityInfo.isReduceMotionEnabled().then(setOn).catch(() => {});
+    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setOn);
+    return () => sub.remove();
+  }, []);
+  return on;
+}
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 export const haptic = {

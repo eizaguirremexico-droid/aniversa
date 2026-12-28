@@ -4,7 +4,7 @@ import { Animated, Easing, View, type StyleProp, type ViewStyle } from 'react-na
 import type { ReactNode } from 'react';
 import Svg, { Circle, ClipPath, Defs, Ellipse, G, Path, Rect } from 'react-native-svg';
 import { color, shadow, type MoodName } from './theme';
-import { nativeDriver } from './ui';
+import { nativeDriver, useReducedMotion } from './ui';
 
 const INK = color.ink;
 const line = { stroke: INK, strokeWidth: 5, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' };
@@ -89,17 +89,21 @@ function Extras({ mood }: { mood: MoodName }) {
 /** `size` es el ancho; el alto es 1.1 veces. */
 export function Mascot({ mood, size = 140, still }: { mood: MoodName; size?: number; still?: boolean }) {
   const a = useRef(new Animated.Value(0)).current;
+  const calm = useReducedMotion();
   useEffect(() => {
-    if (still) return;
     a.setValue(0);
-    const dur = mood === 'due' ? 110 : mood === 'done' ? 420 : 1600;
-    const loop = Animated.loop(Animated.sequence([
+    if (still || calm) return;
+    const dur = mood === 'due' ? 110 : mood === 'done' ? 260 : 1600;
+    const beat = [
       Animated.timing(a, { toValue: 1, duration: dur, easing: Easing.inOut(Easing.quad), useNativeDriver: nativeDriver }),
       Animated.timing(a, { toValue: 0, duration: dur, easing: Easing.inOut(Easing.quad), useNativeDriver: nativeDriver }),
-    ]));
+    ];
+    // Tarde: unas sacudidas y pausa. Tomada: dos brincos y pausa. Si no, respira.
+    const steps = mood === 'due' ? [...beat, ...beat, ...beat, Animated.delay(1800)] : mood === 'done' ? [...beat, ...beat, Animated.delay(2400)] : beat;
+    const loop = Animated.loop(Animated.sequence(steps));
     loop.start();
     return () => loop.stop();
-  }, [mood, still, a]);
+  }, [mood, still, calm, a]);
 
   // Tarde: tiembla. Tomada: brinca. En espera y descanso: respira.
   const transform = mood === 'due'

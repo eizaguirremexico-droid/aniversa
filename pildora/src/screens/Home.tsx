@@ -8,7 +8,7 @@ import {
 } from '../pack';
 import { slots } from '../plan';
 import { Mascot, Say } from '../Mascot';
-import { color, mood, radius, space, type MoodName } from '../theme';
+import { color, mood, space, type MoodName } from '../theme';
 import { Button, Press, Txt, ui } from '../ui';
 
 export const streakOf = (s: Settings, records: Records, today: string) => {
@@ -79,13 +79,7 @@ export function Home({ settings: s, records, today, now, notifOk, onPhoto, onDay
 
       <View style={[ui.page, { paddingTop: top + space.md }]}>
         <View>
-          <View style={ui.between}>
-            <Txt v="label" c={color.muted}>{cap(fmtLong(today))}</Txt>
-            <View style={h.streak}>
-              <Ionicons name="flame" size={15} color={streak ? '#FF9500' : color.faint} />
-              <Txt v="label">{streak}</Txt>
-            </View>
-          </View>
+          <Txt v="label" c={color.muted}>{cap(fmtLong(today))}</Txt>
           <Txt v="display">Hoy</Txt>
         </View>
 
@@ -132,35 +126,40 @@ export function Home({ settings: s, records, today, now, notifOk, onPhoto, onDay
           </View>
         )}
 
-        <View style={[ui.card, { backgroundColor: color.card, gap: space.md }]}>
-          <View style={ui.between}>
-            <Txt v="title">Esta semana</Txt>
-            <Txt v="chip" c={color.muted}>{streak === 1 ? '1 día de racha' : `${streak} días de racha`}</Txt>
-          </View>
-          <View style={ui.between}>
-            {week.map((d) => {
-              const r = records[d];
-              const off = kindOf(s, d) === 'rest' || diffDays(s.since, d) < 0;
-              const miss = !r && !off && d !== today;
-              const bg = r ? (delayMin(r, s) <= ON_TIME ? mood.done.bg : '#FF9500') : miss ? mood.due.soft : color.paper;
-              return (
-                <View key={d} style={{ alignItems: 'center', gap: 6 }}>
-                  <Txt v="small" c={d === today ? color.ink : color.faint} style={{ fontSize: 12, fontWeight: d === today ? '700' : '500' }}>{dow(d).slice(0, 1)}</Txt>
-                  <View style={[h.day, { backgroundColor: bg }, d === today && !r && { borderWidth: 2, borderColor: color.primary, backgroundColor: color.card }]}>
-                    {r ? <Ionicons name="checkmark" size={17} color="#fff" /> : miss ? <Ionicons name="close" size={15} color={mood.due.bg} /> : null}
+        {/* Un solo resumen: la semana y lo que queda del blíster. */}
+        <View style={ui.list}>
+          <View style={{ paddingVertical: space.lg, gap: space.md }}>
+            <View style={ui.between}>
+              <Txt v="title">Esta semana</Txt>
+              <View style={[ui.row, { gap: 4 }]}>
+                <Ionicons name="flame" size={15} color={streak ? '#FF9500' : color.faint} />
+                <Txt v="chip" c={color.muted}>{streak === 1 ? '1 día seguido' : `${streak} días seguidos`}</Txt>
+              </View>
+            </View>
+            <View style={ui.between}>
+              {week.map((d) => {
+                const r = records[d];
+                const off = kindOf(s, d) === 'rest' || diffDays(s.since, d) < 0;
+                const miss = !r && !off && d !== today;
+                const isToday = d === today;
+                return (
+                  <View key={d} style={{ alignItems: 'center', gap: 6 }}>
+                    <Txt v="small" c={isToday ? color.ink : color.muted} style={{ fontSize: 12, fontWeight: isToday ? '700' : '500' }}>{dow(d).slice(0, 1)}</Txt>
+                    <View style={[h.day, r && { backgroundColor: delayMin(r, s) <= ON_TIME ? mood.done.bg : '#FF9500' }, miss && { backgroundColor: mood.due.soft }, isToday && !r && !off && { borderWidth: 2, borderColor: color.primary }]}>
+                      {r ? <Ionicons name="checkmark" size={17} color="#fff" /> : miss ? <Ionicons name="close" size={15} color={mood.due.deep} /> : !isToday || off ? <View style={h.dot} /> : null}
+                    </View>
                   </View>
-                </View>
-              );
-            })}
+                );
+              })}
+            </View>
           </View>
-        </View>
-
-        <View style={[ui.card, { backgroundColor: color.card, gap: space.md }]}>
-          <View style={ui.between}>
-            <Txt v="title">{name === 'rest' ? 'Blíster terminado' : `Te quedan ${left}`}</Txt>
-            <Txt v="chip" c={left <= 7 && name !== 'rest' ? color.accent : color.muted}>{name === 'rest' ? `nuevo ${nextLabel}` : `hasta el ${fmtDay(packEnd)}`}</Txt>
+          <View style={[ui.liSep, { paddingVertical: space.lg, gap: space.md }]}>
+            <View style={ui.between}>
+              <Txt v="title">{name === 'rest' ? 'Blíster terminado' : left === 1 ? 'Te queda 1' : `Te quedan ${left}`}</Txt>
+              <Txt v="chip" c={color.muted}>{name === 'rest' ? `nuevo ${nextLabel}` : `hasta el ${fmtDay(packEnd)}`}</Txt>
+            </View>
+            <View style={h.track}><View style={[h.fill, { width: `${Math.max(4, (taken / total) * 100)}%` }]} /></View>
           </View>
-          <View style={h.track}><View style={[h.fill, { width: `${Math.max(4, (taken / total) * 100)}%` }]} /></View>
         </View>
       </View>
     </ScrollView>
@@ -171,7 +170,7 @@ const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1).toLowerCase();
 
 const h = StyleSheet.create({
   tint: { position: 'absolute', top: 0, left: 0, right: 0, height: 380 },
-  streak: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: color.card, borderRadius: radius.pill, paddingVertical: 5, paddingHorizontal: 10 },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: color.line },
   day: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   track: { height: 8, borderRadius: 4, backgroundColor: color.fill, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: 4, backgroundColor: color.primary },
