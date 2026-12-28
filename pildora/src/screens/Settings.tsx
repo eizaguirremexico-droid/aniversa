@@ -14,7 +14,7 @@ import { Press, Sheet, Txt, ui } from '../ui';
 type Key = 'time' | 'interval' | 'pack' | 'pill' | 'pair' | 'add';
 const TITLES: Record<Key, string> = { time: 'Hora de la pastilla', interval: 'Insistir cada…', pack: 'Tipo de blíster', pill: 'Pastilla de hoy', pair: 'Tu pareja', add: 'Agregar a tu teléfono' };
 
-export function SettingsScreen({ settings: s, today, notifOk, onNotif, onTest, onSave, link, onLink }: { link: Link | null; onLink: (l: Link | null) => Promise<void>; settings: Settings; today: string; notifOk: boolean; onNotif: () => void; onTest: () => Promise<string>; onSave: (s: Settings) => void }) {
+export function SettingsScreen({ settings: s, today, notifOk, onNotif, onTest, onSave, link, onLink, onJoin }: { onJoin: () => void; link: Link | null; onLink: (l: Link | null) => Promise<void>; settings: Settings; today: string; notifOk: boolean; onNotif: () => void; onTest: () => Promise<string>; onSave: (s: Settings) => void }) {
   const top = useSafeAreaInsets().top;
   const [open, setOpen] = useState<Key | null>(null);
   const [sent, setSent] = useState('');
@@ -41,12 +41,13 @@ export function SettingsScreen({ settings: s, today, notifOk, onNotif, onTest, o
       {pairEnabled && (
         <Group title="Pareja">
           <Row label="Acompañamiento" value={link?.role !== 'owner' || !link.code ? 'Invitar' : (link.partner ?? 'Esperando')} onPress={() => setOpen('pair')} />
+          <Row testID="be-partner" label="Tengo un código" value="Acompañar" sep onPress={onJoin} />
         </Group>
       )}
 
       <Group title="Avisos">
         <Row label="Permiso" value={notifOk ? 'Activado' : 'Apagado'} onPress={onNotif} />
-        <Row label="Enviar uno de prueba" value={sent} sep onPress={async () => { setSent(await onTest()); setTimeout(() => setSent(''), 6000); }} />
+        <Row label="Probar avisos" value={sent} sep onPress={async () => { setSent(await onTest()); setTimeout(() => setSent(''), 6000); }} />
       </Group>
 
       {inBrowser && (
@@ -80,9 +81,9 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
   );
 }
 
-function Row({ label, value, sep, onPress }: { label: string; value: string; sep?: boolean; onPress: () => void }) {
+function Row({ testID, label, value, sep, onPress }: { testID?: string; label: string; value: string; sep?: boolean; onPress: () => void }) {
   return (
-    <Press onPress={onPress} style={[ui.li, sep && ui.liSep]}>
+    <Press testID={testID} onPress={onPress} style={[ui.li, sep && ui.liSep]}>
       <Txt v="body" style={{ flex: 1 }}>{label}</Txt>
       {!!value && <Txt v="chip" c={color.muted}>{value}</Txt>}
       <Ionicons name="chevron-forward" size={18} color={color.faint} />

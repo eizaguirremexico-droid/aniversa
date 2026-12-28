@@ -121,6 +121,7 @@ export function createHandler({ store, push, wake = () => {} }) {
       if (own && !(/^[0-9a-f]{32}$/.test(b.id) && /^[0-9a-f]{64}$/.test(b.token))) throw new Fail(400, 'datos');
       const id = own ? b.id : hex(random(16));
       const token = own ? b.token : hex(random(32));
+      if (own && (await store.get(`x:${id}`))) throw new Fail(404, 'sin-conexion');
       if (own && (await read(`o:${id}`))) await auth('o', b);
       const doc = { hash: await hash(token), name: b.name == null ? null : name(b.name), push: pushToken(b.push), schedule: schedule(b.schedule), taken: null, code: null };
       await write(`o:${id}`, doc);
@@ -140,12 +141,21 @@ export function createHandler({ store, push, wake = () => {} }) {
     async join(b, ip) {
       await limit(`join:${ip}`, 10);
       const who = name(b.name);
+      const old = b.quit ? await auth('o', b.quit) : null;
       const code = String(b.code ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (old && old.code === code) throw new Fail(409, 'propio');
       const id = code.length === 6 ? await store.getdel(`c:${code}`) : null;
       const owner = id && (await read(`o:${id}`));
       if (!owner) throw new Fail(404, 'codigo');
       const token = hex(random(32));
       await write(`p:${id}`, { hash: await hash(token), name: who, push: pushToken(b.push) });
+      if (old) {
+        // Cambia de rol: su registro anterior y sus recordatorios se borran aquí
+        // mismo. La marca evita que una petición atrasada lo vuelva a crear.
+        await store.set(`x:${b.quit.id}`, '1', { ttl: DAY });
+        await store.del(`o:${b.quit.id}`, `p:${b.quit.id}`, ...(old.code ? [`c:${old.code}`] : []));
+        await plan(b.quit.id);
+      }
       await push(owner.push, { title: `${who} ya está contigo`, body: 'Le avisaré a la hora de tu pastilla y cuando la registres.' }).catch(() => {});
       return { id, token, owner: view(owner, null) };
     },
@@ -206,13 +216,18 @@ export function createHandler({ store, push, wake = () => {} }) {
       return {};
     },
 
-    /** Aviso de prueba, a petición de quien lo recibe. */
+    /** Aviso de prueba para quien lo pide y, si están conectados, también para el otro. */
     async test(b) {
-      const me = await auth(b.role === 'partner' ? 'p' : 'o', b);
+      const mine = b.role === 'partner' ? 'p' : 'o';
+      const me = await auth(mine, b);
+      const other = await read(`${mine === 'p' ? 'o' : 'p'}:${b.id}`);
       await limit(`test:${b.id}`, 10);
       if (!me.push) throw new Fail(409, 'sin-permiso');
       try { await push(me.push, { title: '💊 Prueba', body: 'Así se verán tus recordatorios.' }); } catch { throw new Fail(502, 'aviso'); }
-      return {};
+      if (!other) return { other: null };
+      let sent = !!other.push;
+      if (sent) await push(other.push, { title: `💊 Prueba de ${me.name}`, body: 'Están conectados y los avisos te llegan bien.' }).catch(() => { sent = false; });
+      return { other: { name: other.name, sent } };
     },
   };
 

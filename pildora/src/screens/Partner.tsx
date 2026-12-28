@@ -11,7 +11,7 @@ import { askNotify, webApp } from '../web';
 import { color, maxWidth, mood, radius, space, type MoodName } from '../theme';
 import { Backdrop, Button, IconBtn, Press, Rise, Txt, haptic, notice, ui } from '../ui';
 
-export function Join({ onBack, onLink }: { onBack: () => void; onLink: (l: Link) => Promise<void> }) {
+export function Join({ own, onBack, onLink }: { /** Registro propio que se deja al entrar como acompañante. */ own?: Link | null; onBack: () => void; onLink: (l: Link) => Promise<void> }) {
   const insets = useSafeAreaInsets();
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
@@ -24,7 +24,7 @@ export function Join({ onBack, onLink }: { onBack: () => void; onLink: (l: Link)
     setBusy(true); setErr('');
     try {
       if (webApp) await askNotify();
-      const l = await join(code, name, await pushToken());
+      const l = await join(code, name, await pushToken(), own);
       haptic.win();
       await onLink(l);
     } catch (e) {
@@ -47,6 +47,7 @@ export function Join({ onBack, onLink }: { onBack: () => void; onLink: (l: Link)
           <Field testID="join-name" label="Tu nombre" value={name} onChange={setName} />
           <Fact icon="notifications">Te aviso a la hora de su pastilla y cuando la registre.</Fact>
           <Fact icon="camera">Tú también puedes registrarla con una foto del blíster.</Fact>
+          {own && <Fact icon="swap-horizontal">Este teléfono deja de recordarte tu propia pastilla y pasa a acompañar.</Fact>}
           {!!err && <Txt v="small" c={color.accent}>{err}</Txt>}
         </Rise>
       </ScrollView>
@@ -67,9 +68,10 @@ export const partnerMood = (o: OwnerView, now: Date): MoodName => {
   return now.getTime() < dueAt(o, day) ? 'wait' : 'due';
 };
 
-export function PartnerHome({ link, now, notifOk, onNotif, stale, onPhoto, onLeave }: { link: Extract<Link, { role: 'partner' }>; now: Date; notifOk: boolean; onNotif: () => void; stale: boolean; onPhoto: () => void; onLeave: () => Promise<void> }) {
+export function PartnerHome({ link, now, notifOk, onNotif, stale, onPhoto, onTest, onLeave }: { link: Extract<Link, { role: 'partner' }>; now: Date; notifOk: boolean; onNotif: () => void; stale: boolean; onPhoto: () => void; onTest: () => Promise<string>; onLeave: () => Promise<void> }) {
   const insets = useSafeAreaInsets();
   const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState('');
   const o = link.owner;
   const day = ownerDay(o, now);
   const m = partnerMood(o, now);
@@ -105,7 +107,12 @@ export function PartnerHome({ link, now, notifOk, onNotif, stale, onPhoto, onLea
         {!notifOk && <Press testID="notif-on" onPress={onNotif}><Note title="Me tienes silenciada">Toca aquí para activar los avisos.</Note></Press>}
         {pairDemo && <Note title="Demostración">Hace de segundo teléfono. Los avisos solo llegan en la app instalada.</Note>}
         {(m === 'wait' || m === 'due') && <Rise delay={200} from={30}><Button testID="partner-cta" label="Tomar foto del blíster" onPress={onPhoto} /></Rise>}
-        {busy ? <Busy /> : <Quiet testID="partner-leave" label="Dejar de acompañar" onPress={out} />}
+        {busy ? <Busy /> : (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' }}>
+            <Quiet testID="partner-test" label={sent || 'Probar avisos'} onPress={async () => { setSent(await onTest()); setTimeout(() => setSent(''), 6000); }} />
+            <Quiet testID="partner-leave" label="Dejar de acompañar" onPress={out} />
+          </View>
+        )}
       </ScrollView>
     </View>
   );

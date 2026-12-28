@@ -191,6 +191,36 @@ test('web: olvida la dirección de quien quitó la app', async () => {
   assert.equal((await h({ op: 'test', ...KEY }))[0], 409);
 });
 
+test('web: la prueba llega a los dos, la pida quien la pida', async () => {
+  const { h, sent } = clock();
+  await h({ op: 'create', ...KEY, push: WEB('ella'), schedule: web() });
+  assert.equal((await h({ op: 'test', role: 'owner', ...KEY }))[1].other, null);
+  const [, i] = await h({ op: 'invite', ...KEY, name: 'Ana' });
+  const [, b] = await h({ op: 'join', code: i.code, name: 'Luis', push: WEB('el') });
+  for (const q of [{ role: 'owner', ...KEY }, { role: 'partner', id: b.id, token: b.token }]) {
+    sent.length = 0;
+    const [, r] = await h({ op: 'test', ...q });
+    assert.equal(r.other.sent, true);
+    assert.deepEqual(sent.map((x) => x[0]).sort(), [WEB('el'), WEB('ella')].sort());
+  }
+});
+
+test('web: pasar de principal a acompañante apaga sus recordatorios', async () => {
+  const { h, at } = clock();
+  const ANA = { id: 'd'.repeat(32), token: 'e'.repeat(64) };
+  await h({ op: 'create', ...KEY, push: WEB('el'), schedule: web() });
+  const [, mine] = await h({ op: 'invite', ...KEY, name: 'Luis' });
+  await h({ op: 'create', ...ANA, push: WEB('ella'), schedule: web() });
+  const [, i] = await h({ op: 'invite', ...ANA, name: 'Ana' });
+  assert.equal((await h({ op: 'join', code: mine.code, name: 'Luis', quit: KEY }))[1].error, 'propio');
+  assert.equal((await h({ op: 'join', code: 'AAAAAA', name: 'Luis', quit: KEY }))[0], 404);
+  assert.ok(at.get(KEY.id)); // con un código malo no pierde nada
+  assert.equal((await h({ op: 'join', code: i.code, name: 'Luis', push: WEB('el'), quit: KEY }))[0], 200);
+  assert.deepEqual([...at.keys()], [ANA.id]);
+  assert.equal((await h({ op: 'create', ...KEY, schedule: web() }))[0], 404); // petición atrasada
+  assert.equal((await h({ op: 'join', code: mine.code, name: 'Otro' }))[0], 404);
+});
+
 test('rechaza datos raros', async () => {
   const { h } = setup();
   for (const b of [null, {}, { op: 'constructor' }, { op: 'create', name: '', schedule }, { op: 'create', name: 'A', schedule: { ...schedule, minute: 9999 } }]) assert.equal((await h(b))[0], 400);

@@ -47,6 +47,7 @@ async function call(op: string, body: object): Promise<any> {
 export const pairMessage = (e: unknown) => {
   const code = e instanceof PairError ? e.message : '';
   if (code === 'codigo') return 'Ese código no existe, ya se usó o caducó. Pide uno nuevo.';
+  if (code === 'propio') return 'Ese es tu propio código. Escribe el que te mandó tu pareja.';
   if (code === 'espera') return 'Fueron demasiados intentos. Espera 10 minutos.';
   if (code === 'sin-permiso') return 'Primero activa los avisos.';
   if (code === 'red') return 'No hay conexión. Revisa tu internet e inténtalo otra vez.';
@@ -63,7 +64,7 @@ export const newOwner = (): Link => {
   const hex = (n: number) => [...crypto.getRandomValues(new Uint8Array(n))].map((x) => x.toString(16).padStart(2, '0')).join('');
   return { role: 'owner', id: hex(16), token: hex(32), name: '', code: null, expires: 0, partner: null };
 };
-export const testPush = (l: Link) => call('test', { role: l.role, id: l.id, token: l.token });
+export const testPush = (l: Link): Promise<{ other: { name: string; sent: boolean } | null }> => call('test', { role: l.role, id: l.id, token: l.token });
 
 const schedule = (s: Settings) => {
   const today = dayKey(new Date());
@@ -87,8 +88,14 @@ export async function invite(name: string, s: Settings, push: string | null, lin
   return { role: 'owner', name: name.trim(), partner: null, ...r };
 }
 
-export async function join(code: string, name: string, push: string | null): Promise<Link> {
-  const r = await call('join', { code, name, push });
+/** `own`: registro que se deja al pasar de principal a acompañante. */
+export async function join(code: string, name: string, push: string | null, own?: Link | null): Promise<Link> {
+  const quit = own?.role === 'owner' ? { id: own.id, token: own.token } : undefined;
+  // Si el servidor no conoce el registro anterior, no hay nada que dejar.
+  const r = await call('join', { code, name, push, quit }).catch((e) => {
+    if (!quit || !isGone(e)) throw e;
+    return call('join', { code, name, push });
+  });
   return { role: 'partner', ...r };
 }
 

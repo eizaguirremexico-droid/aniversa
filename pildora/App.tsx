@@ -12,7 +12,7 @@ import { Capture } from './src/screens/Capture';
 import { Home, moodOf, streakOf } from './src/screens/Home';
 import { Onboarding } from './src/screens/Onboarding';
 import { Guide } from './src/Guide';
-import { PartnerHome } from './src/screens/Partner';
+import { Join, PartnerHome } from './src/screens/Partner';
 import { SettingsScreen } from './src/screens/Settings';
 import { dropPhoto, keepPhoto, loadAll, photoUri, pickPhone, saveLink, saveRecords, saveSettings } from './src/store';
 import { color, mood, radius, shadow, space } from './src/theme';
@@ -66,6 +66,7 @@ function Main() {
   const linkRef = useRef<Link | null>(null);
   const staleRef = useRef(false);
   const [guide, setGuide] = useState(false);
+  const [joining, setJoining] = useState(false);
   staleRef.current = stale;
 
   const setLink = useCallback(async (l: Link | null) => {
@@ -181,7 +182,14 @@ function Main() {
   const sendTest = async () => {
     if (!webApp) { testNotification(); return 'Llega en 5 s'; }
     if (!link) return 'Sin conexión';
-    try { await testPush(link); return 'Enviado'; } catch (e) { notice('No se pudo enviar', pairMessage(e)); return ''; }
+    try {
+      const { other } = await testPush(link);
+      if (!other) return 'Enviado';
+      if (link.role === 'owner' && !link.partner && settings) syncPair(settings, records); // acaba de entrar
+      if (other.sent) return 'Enviado a los dos';
+      notice('Solo te llegó a ti', `${other.name} no tiene los avisos activos. Tiene que abrir la app desde su inicio y activarlos.`);
+      return 'Solo a ti';
+    } catch (e) { notice('No se pudo enviar', pairMessage(e)); return ''; }
   };
 
   /** La pareja se equivocó: hoy vuelve a estar pendiente y los avisos regresan. */
@@ -217,7 +225,7 @@ function Main() {
     return (
       <>
         <StatusBar style="dark" />
-        <PartnerHome link={link} now={now} notifOk={notifOk} onNotif={fixNotif} stale={stale} onPhoto={() => setCamera(true)} onLeave={async () => { await setLink(null); await cancelAll(); }} />
+        <PartnerHome link={link} now={now} notifOk={notifOk} onNotif={fixNotif} stale={stale} onPhoto={() => setCamera(true)} onTest={sendTest} onLeave={async () => { await setLink(null); await cancelAll(); }} />
         <Capture
           visible={camera}
           title={`Pastilla ${ownerCell(o, day) + 1} de ${o.name}`}
@@ -237,6 +245,23 @@ function Main() {
             }
           }}
         />
+      </>
+    );
+  }
+  if (joining) {
+    return (
+      <>
+        <StatusBar style="dark" />
+        <Join own={link} onBack={() => setJoining(false)} onLink={async (l) => {
+          // Pasa a acompañar. Sus fotos y su historial se quedan en el teléfono.
+          const off = { ...settings, configured: false };
+          await setLink(l);
+          setSettings(off);
+          await saveSettings(off);
+          setJoining(false);
+          setTab('hoy');
+          await sync(off, records);
+        }} />
       </>
     );
   }
@@ -262,7 +287,7 @@ function Main() {
       <Rise key={tab} from={14} style={{ flex: 1 }}>
       {tab === 'hoy' && <Home settings={s} records={records} today={today} now={now} notifOk={notifOk} onNotif={fixNotif} offline={webApp && stale} onPhoto={() => setCamera(true)} onDay={setDetail} onDeny={denyTaken} />}
       {tab === 'calendario' && <Calendar settings={s} records={records} today={today} onDay={setDetail} />}
-      {tab === 'ajustes' && <SettingsScreen settings={s} today={today} notifOk={notifOk} onNotif={fixNotif} onTest={sendTest} onSave={updateSettings} link={link} onLink={setLink} />}
+      {tab === 'ajustes' && <SettingsScreen settings={s} today={today} notifOk={notifOk} onNotif={fixNotif} onTest={sendTest} onSave={updateSettings} link={link} onLink={setLink} onJoin={() => setJoining(true)} />}
       </Rise>
 
 
