@@ -69,4 +69,4 @@ La función solo aparece si se compila con `EXPO_PUBLIC_PAREJA_URL`. Para activa
 3. Poner esa dirección en `EXPO_PUBLIC_PAREJA_URL` en `eas.json`.
 4. Correr `npx eas-cli init` (da el identificador que necesitan los avisos entre teléfonos).
 
-Con `EXPO_PUBLIC_PAREJA_URL=demo` el servidor se simula en el navegador: la página normal es un teléfono y la misma página con `#pareja` es el otro.
+Con `EXPO_PUBLIC_PAREJA_URL=demo` el servidor se simula en el navegador: una barra arriba cambia entre los dos teléfonos.

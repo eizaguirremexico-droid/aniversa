@@ -95,7 +95,7 @@ export function PairPanel({ settings, link, onLink, bare }: { settings: Settings
         <Txt v="small" c={color.muted} center>{old ? 'Cancela esta invitación y crea otra.' : 'Sirve una sola vez y caduca en 24 horas.'}</Txt>
       </View>
       {!old && <Txt v="body" c={color.muted} center>Tu pareja abre la app, toca “Tengo un código” y lo escribe.</Txt>}
-      {pairDemo && <Txt v="small" center>Demostración: abre esta misma página con #pareja al final para hacer de su teléfono.</Txt>}
+      {pairDemo && <Txt v="small" center>Demostración: copia el código y toca “Su pareja” arriba para hacer de su teléfono.</Txt>}
       {problem}
       {busy ? <Busy /> : (
         <View style={{ gap: space.lg }}>
@@ -119,7 +119,7 @@ export function Quiet({ label, onPress, testID }: { label: string; onPress: () =
 
 const p = StyleSheet.create({
   card: { backgroundColor: color.card, borderRadius: radius.lg, padding: space.xl },
-  input: { ...type.title, height: 56, borderRadius: radius.md, borderWidth: 2, paddingHorizontal: space.lg, color: color.ink, backgroundColor: color.solid, lineHeight: undefined },
+  input: { ...type.title, width: '100%', minWidth: 0, height: 56, borderRadius: radius.md, borderWidth: 2, paddingHorizontal: space.lg, color: color.ink, backgroundColor: color.solid, lineHeight: undefined },
   code: { fontSize: 30, height: 72, textAlign: 'center', letterSpacing: 8, fontWeight: '800' },
   big: { fontSize: 54, lineHeight: 64, letterSpacing: 2 },
 });

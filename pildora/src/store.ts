@@ -4,11 +4,10 @@ import { Platform } from 'react-native';
 import { type Records, type Settings, dayKey } from './pack';
 import { type Link, pairDemo, pairEnabled } from './pair';
 
-// En la demostración, abrir la página con #pareja hace de segundo teléfono.
-const PRE = pairDemo && globalThis.location?.hash === '#pareja' ? 'pareja-tel.' : '';
-const K_SETTINGS = `${PRE}settings.v1`;
-const K_RECORDS = `${PRE}records.v1`;
-const K_LINK = `${PRE}link.v1`;
+// En la demostración, el mismo navegador hace de los dos teléfonos.
+let phone = '';
+export const pickPhone = (partner: boolean) => { phone = pairDemo && partner ? 'pareja-tel.' : ''; };
+const key = (k: 'settings' | 'records' | 'link') => `${phone}${k}.v1`;
 
 export const defaultSettings = (): Settings => ({
   configured: false,
@@ -21,7 +20,7 @@ export const defaultSettings = (): Settings => ({
 });
 
 export const loadAll = async (): Promise<{ settings: Settings; records: Records; link: Link | null }> => {
-  const [s, r, l] = await Promise.all([K_SETTINGS, K_RECORDS, K_LINK].map((k) => AsyncStorage.getItem(k)));
+  const [s, r, l] = await Promise.all((['settings', 'records', 'link'] as const).map((k) => AsyncStorage.getItem(key(k))));
   return {
     settings: s ? { ...defaultSettings(), ...JSON.parse(s) } : defaultSettings(),
     records: r ? JSON.parse(r) : {},
@@ -29,9 +28,9 @@ export const loadAll = async (): Promise<{ settings: Settings; records: Records;
   };
 };
 
-export const saveSettings = (s: Settings) => AsyncStorage.setItem(K_SETTINGS, JSON.stringify(s));
-export const saveLink = (l: Link | null) => (l ? AsyncStorage.setItem(K_LINK, JSON.stringify(l)) : AsyncStorage.removeItem(K_LINK));
-export const saveRecords = (r: Records) => AsyncStorage.setItem(K_RECORDS, JSON.stringify(r));
+export const saveSettings = (s: Settings) => AsyncStorage.setItem(key('settings'), JSON.stringify(s));
+export const saveLink = (l: Link | null) => (l ? AsyncStorage.setItem(key('link'), JSON.stringify(l)) : AsyncStorage.removeItem(key('link')));
+export const saveRecords = (r: Records) => AsyncStorage.setItem(key('records'), JSON.stringify(r));
 
 // Las fotos se guardan solo en el teléfono. Se guarda el nombre del archivo (no
 // la ruta completa) porque en iOS la ruta de la app cambia al actualizarla.

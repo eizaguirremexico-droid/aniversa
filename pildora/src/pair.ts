@@ -18,7 +18,8 @@ export type Link =
 
 export class PairError extends Error {}
 
-const local = pairDemo ? createHandler({ store: memoryStore(globalThis.localStorage), push: async () => {} }) : null;
+const disk = () => { try { return globalThis.localStorage; } catch { return undefined; } };
+const local = pairDemo ? createHandler({ store: memoryStore(disk()), push: async () => {} }) : null;
 
 async function call(op: string, body: object): Promise<any> {
   let status: number;

@@ -5,14 +5,14 @@ import { Alert, Animated, AppState, Image, StyleSheet, View } from 'react-native
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cancelAll, ensurePermission, onNotice, pushToken, reschedule, schedulePartner } from './src/notify';
 import { ON_TIME, PACKS, type Records, type Settings, addDays, cycleDay, dayKey, delayMin, fmtDay, fmtDur, fmtLong, fmtTime, kindOf, nextPillDay } from './src/pack';
-import { type Link, dueAt, fetchOwner, isGone, ownerCell, ownerDay, pairMessage, syncOwner, takeFor } from './src/pair';
+import { type Link, dueAt, fetchOwner, isGone, ownerCell, ownerDay, pairDemo, pairMessage, syncOwner, takeFor } from './src/pair';
 import { Calendar } from './src/screens/Calendar';
 import { Capture } from './src/screens/Capture';
 import { Home, moodOf, streakOf } from './src/screens/Home';
 import { Onboarding } from './src/screens/Onboarding';
 import { PartnerHome } from './src/screens/Partner';
 import { SettingsScreen } from './src/screens/Settings';
-import { dropPhoto, keepPhoto, loadAll, photoUri, saveLink, saveRecords, saveSettings } from './src/store';
+import { dropPhoto, keepPhoto, loadAll, photoUri, pickPhone, saveLink, saveRecords, saveSettings } from './src/store';
 import { color, mood, radius, shadow, space } from './src/theme';
 import { Backdrop, Chip, Press, Rise, Sheet, Txt, nativeDriver, ui, type IconName } from './src/ui';
 
@@ -24,7 +24,25 @@ const TABS: { key: Tab; label: string; icon: IconName }[] = [
 ];
 
 export default function App() {
-  return <SafeAreaProvider><Main /></SafeAreaProvider>;
+  return <SafeAreaProvider>{pairDemo ? <Demo /> : <Main />}</SafeAreaProvider>;
+}
+
+/** Solo en la demostración: cambia entre los dos teléfonos. */
+function Demo() {
+  const [partner, setPartner] = useState(false);
+  const go = (v: boolean) => { pickPhone(v); setPartner(v); };
+  return (
+    <View style={{ flex: 1 }}>
+      <View style={st.demo}>
+        {[false, true].map((v) => (
+          <Press key={`${v}`} testID={v ? 'demo-pareja' : 'demo-ella'} onPress={() => go(v)} style={[st.demoTab, v === partner && { backgroundColor: '#fff' }]}>
+            <Txt v="chip" c={v === partner ? color.ink : '#fff'}>{v ? 'Su pareja' : 'Quien la toma'}</Txt>
+          </Press>
+        ))}
+      </View>
+      <View style={{ flex: 1 }}><Main key={`${partner}`} /></View>
+    </View>
+  );
 }
 
 function Main() {
@@ -116,6 +134,7 @@ function Main() {
     const off = onNotice(() => { if (linkRef.current) refresh(); });
     return () => {
       off();
+      linkRef.current = null; // descarta respuestas que lleguen tarde
       sub.remove();
       clearInterval(tick);
     };
@@ -269,6 +288,8 @@ function Main() {
 }
 
 const st = StyleSheet.create({
+  demo: { flexDirection: 'row', gap: 4, padding: 6, backgroundColor: color.ink },
+  demoTab: { flex: 1, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   bar: { flexDirection: 'row', width: '100%', maxWidth: 560, alignSelf: 'center' },
   tab: { flex: 1, height: 64, alignItems: 'center', justifyContent: 'center', gap: 8 },
   mark: { position: 'absolute', top: 12, width: 22, height: 4, borderRadius: 2, backgroundColor: color.ink },
