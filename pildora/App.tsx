@@ -7,12 +7,12 @@ import { ensurePermission, reschedule } from './src/notify';
 import { ON_TIME, type Records, type Settings, addDays, cycleDay, dayKey, delayMin, fmtDay, fmtDur, fmtLong, fmtTime, kindOf, nextPillDay } from './src/pack';
 import { Calendar } from './src/screens/Calendar';
 import { Capture } from './src/screens/Capture';
-import { Home, streakOf } from './src/screens/Home';
+import { Home, moodOf, streakOf } from './src/screens/Home';
 import { Onboarding } from './src/screens/Onboarding';
 import { SettingsScreen } from './src/screens/Settings';
 import { dropPhoto, keepPhoto, loadAll, photoUri, saveRecords, saveSettings } from './src/store';
 import { color, mood, radius, shadow, space } from './src/theme';
-import { Chip, Press, Sheet, Txt, ui, type IconName } from './src/ui';
+import { Backdrop, Chip, Press, Sheet, Txt, ui, type IconName } from './src/ui';
 
 type Tab = 'hoy' | 'calendario' | 'ajustes';
 const TABS: { key: Tab; label: string; icon: IconName }[] = [
@@ -105,6 +105,7 @@ function Main() {
 
   return (
     <View style={{ flex: 1, backgroundColor: color.paper }}>
+      <Backdrop tint={mood[tab === 'hoy' ? moodOf(s, records, today, now) : 'wait'].soft} />
       <StatusBar style="dark" />
       {tab === 'hoy' && <Home settings={s} records={records} today={today} now={now} notifOk={notifOk} onPhoto={() => setCamera(true)} onDay={setDetail} />}
       {tab === 'calendario' && <Calendar settings={s} records={records} today={today} onDay={setDetail} />}
@@ -154,7 +155,7 @@ function Main() {
 
 const st = StyleSheet.create({
   dock: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
-  bar: { flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.92)', borderRadius: radius.pill, padding: 4, ...shadow.float },
+  bar: { flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.86)', borderRadius: radius.pill, padding: 4, borderWidth: 1, borderColor: color.edge, ...shadow.float },
   tab: { width: 86, height: 54, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', gap: 2 },
   tabOn: { backgroundColor: color.fill },
   photo: { width: '100%', aspectRatio: 1.25, borderRadius: radius.md, backgroundColor: color.fill },

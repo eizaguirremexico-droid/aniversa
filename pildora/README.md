@@ -46,4 +46,4 @@ los que faltaban hoy y se reprograman para el siguiente día de toma
 
 ## Diseño
 
-Dirección de arte: un solo material. Las pastillas, el blíster (`src/Blister.tsx`) y Pili (`src/Mascot.tsx`) se dibujan en SVG como esmalte suave iluminado desde arriba a la izquierda, sin contornos y con una sola sombra blanda. La interfaz alrededor sigue a iOS: fondo gris agrupado, tarjetas blancas, tipografía del sistema y barra de pestañas flotante. Color: blanco, grises y un solo azul; verde, naranja y rojo solo indican estado. Los tokens están en `src/theme.ts`.
+Dirección de arte: cristal suave. El fondo es una niebla de color difuminada (`Backdrop` en `src/ui.tsx`) que cambia con el estado del día, y encima van tarjetas translúcidas con filo blanco. Las pastillas, el blíster (`src/Blister.tsx`) y Pili (`src/Mascot.tsx`) se dibujan en SVG como esmalte suave, sin contornos. Pili no tiene boca: se expresa con los ojos (parpadea, voltea, frunce, sonríe) y con el movimiento. Tipografía del sistema, apretada; un solo acento orquídea; verde, naranja y rojo solo indican estado. Los tokens están en `src/theme.ts`.

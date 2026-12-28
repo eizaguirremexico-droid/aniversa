@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IntervalEditor, PackEditor, PillEditor, TimeEditor } from '../editors';
 import { type Settings } from '../pack';
 import { color, maxWidth, mood, radius, space } from '../theme';
-import { Button, IconBtn, Txt, ui } from '../ui';
+import { Backdrop, Button, IconBtn, Txt, ui } from '../ui';
 
 const STEPS = [
   { title: '¿A qué hora tomas tu pastilla?', sub: 'Te aviso todos los días a esa hora.', Editor: TimeEditor },
@@ -23,6 +23,7 @@ export function Onboarding({ initial, today, onDone }: { initial: Settings; toda
   if (i < 0) {
     return (
       <View style={[o.welcome, { paddingTop: insets.top + space.xxl, paddingBottom: insets.bottom + space.lg }]}>
+        <Backdrop />
         <View style={[o.inner, { flex: 1, justifyContent: 'center', alignItems: 'center' }]}>
           <Say tail="bottom" style={{ alignSelf: 'stretch' }}>
             <Txt v="h1" center>¡Hola! Soy Pili.</Txt>
@@ -43,7 +44,8 @@ export function Onboarding({ initial, today, onDone }: { initial: Settings; toda
   const { title, sub, Editor } = STEPS[i];
   const last = i === STEPS.length - 1;
   return (
-    <View style={{ flex: 1, backgroundColor: color.paper, paddingTop: insets.top }}>
+    <View style={{ flex: 1, paddingTop: insets.top }}>
+      <Backdrop />
       <View style={o.top}>
         <IconBtn name="arrow-back" size={40} onPress={() => setI(i - 1)} />
         <View style={o.bar}>
@@ -67,7 +69,7 @@ export function Onboarding({ initial, today, onDone }: { initial: Settings; toda
 }
 
 const o = StyleSheet.create({
-  welcome: { flex: 1, backgroundColor: mood.wait.soft, justifyContent: 'space-between' },
+  welcome: { flex: 1, justifyContent: 'space-between' },
   inner: { paddingHorizontal: space.xl, maxWidth, width: '100%', alignSelf: 'center' },
   top: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.xl, paddingVertical: space.sm, maxWidth, width: '100%', alignSelf: 'center' },
   bar: { flex: 1, flexDirection: 'row', gap: 6 },

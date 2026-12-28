@@ -30,7 +30,7 @@ export function Calendar({ settings: s, records, today, onDay }: { settings: Set
   const avg = recs.length ? Math.round(recs.reduce((a, r) => a + Math.max(0, delayMin(r, s)), 0) / recs.length) : 0;
 
   return (
-    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[ui.page, { paddingTop: top + space.lg, paddingBottom: 120 }]} style={{ backgroundColor: color.paper }}>
+    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[ui.page, { paddingTop: top + space.lg, paddingBottom: 120 }]}>
       <Txt v="h1">Calendario</Txt>
 
       <Card style={{ padding: space.lg }}>

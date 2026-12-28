@@ -85,7 +85,7 @@ export function Mascot({ mood, size = 140, still }: { mood: MoodName; size?: num
               <Stop offset="0" stopColor="#FFFFFF" /><Stop offset="0.6" stopColor={SKIN} /><Stop offset="1" stopColor="#D5D9E1" />
             </RadialGradient>
             <RadialGradient id="mBot" cx="36%" cy="10%" r="100%">
-              <Stop offset="0" stopColor="#6FB8FF" /><Stop offset="0.55" stopColor="#007AFF" /><Stop offset="1" stopColor="#0058BF" />
+              <Stop offset="0" stopColor="#F3A8FA" /><Stop offset="0.55" stopColor="#D946EF" /><Stop offset="1" stopColor="#A21CAF" />
             </RadialGradient>
           </Defs>
           <G clipPath="url(#body)">
@@ -118,8 +118,8 @@ export function Mascot({ mood, size = 140, still }: { mood: MoodName; size?: num
 export function Say({ children, tail = 'right', style }: { children: ReactNode; tail?: 'right' | 'bottom'; style?: StyleProp<ViewStyle> }) {
   const tip = tail === 'right' ? { right: -6, top: 28 } : { bottom: -6, alignSelf: 'center' as const };
   return (
-    <View style={[{ backgroundColor: color.card, borderRadius: 22, padding: 16, ...shadow.soft }, style]}>
-      <View style={[{ position: 'absolute', width: 16, height: 16, borderRadius: 3, backgroundColor: color.card, transform: [{ rotate: '45deg' }] }, tip]} />
+    <View style={[{ backgroundColor: color.solid, borderRadius: 22, padding: 16, ...shadow.soft }, style]}>
+      <View style={[{ position: 'absolute', width: 16, height: 16, borderRadius: 3, backgroundColor: color.solid, transform: [{ rotate: '45deg' }] }, tip]} />
       {children}
     </View>
   );

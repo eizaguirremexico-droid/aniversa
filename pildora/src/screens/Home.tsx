@@ -1,6 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Linking, ScrollView, StyleSheet, View } from 'react-native';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Blister } from '../Blister';
 import {
@@ -68,15 +67,7 @@ export function Home({ settings: s, records, today, now, notifOk, onPhoto, onDay
   const week = [-6, -5, -4, -3, -2, -1, 0].map((o) => addDays(today, o));
 
   return (
-    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 120 }} style={{ backgroundColor: color.paper }}>
-      {/* El estado tiñe la parte alta y se funde con el fondo. */}
-      <View style={h.tint} pointerEvents="none">
-        <Svg width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 10 10">
-          <Defs><LinearGradient id="tint" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={m.soft} /><Stop offset="1" stopColor={color.paper} /></LinearGradient></Defs>
-          <Rect x={0} y={0} width={10} height={10} fill="url(#tint)" />
-        </Svg>
-      </View>
-
+    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 120 }}>
       <View style={[ui.page, { paddingTop: top + space.md }]}>
         <View>
           <Txt v="label" c={color.muted}>{cap(fmtLong(today))}</Txt>
@@ -169,7 +160,6 @@ export function Home({ settings: s, records, today, now, notifOk, onPhoto, onDay
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1).toLowerCase();
 
 const h = StyleSheet.create({
-  tint: { position: 'absolute', top: 0, left: 0, right: 0, height: 380 },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: color.line },
   day: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   track: { height: 8, borderRadius: 4, backgroundColor: color.fill, overflow: 'hidden' },

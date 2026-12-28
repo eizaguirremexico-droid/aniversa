@@ -51,16 +51,16 @@ export function Blister({ settings: s, records, today, accent = color.primary, o
         <Svg width="100%" height="100%" viewBox={`0 0 ${W} ${H}`}>
           <Defs>
             <LinearGradient id="foil" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor="#F3F4F7" /><Stop offset="1" stopColor="#E6E8ED" />
+              <Stop offset="0" stopColor="#F4EEF8" /><Stop offset="1" stopColor="#E9E0F0" />
             </LinearGradient>
             <RadialGradient id="pill" cx="38%" cy="32%" r="75%">
-              <Stop offset="0" stopColor="#FFFFFF" /><Stop offset="0.7" stopColor="#FCFCFD" /><Stop offset="1" stopColor="#E4E7EC" />
+              <Stop offset="0" stopColor="#FFFFFF" /><Stop offset="0.7" stopColor="#FDFBFE" /><Stop offset="1" stopColor="#E7DEEE" />
             </RadialGradient>
             <RadialGradient id="placebo" cx="38%" cy="32%" r="75%">
               <Stop offset="0" stopColor="#C4F5D0" /><Stop offset="0.65" stopColor="#6EDB8A" /><Stop offset="1" stopColor="#4CC56C" />
             </RadialGradient>
             <RadialGradient id="well" cx="50%" cy="62%" r="62%">
-              <Stop offset="0" stopColor="#E2E4E9" /><Stop offset="0.75" stopColor="#DCDFE5" /><Stop offset="1" stopColor="#CFD3DA" />
+              <Stop offset="0" stopColor="#E4DAEC" /><Stop offset="0.75" stopColor="#DDD2E6" /><Stop offset="1" stopColor="#D0C4DB" />
             </RadialGradient>
             <RadialGradient id="shade" cx="50%" cy="50%" r="50%">
               <Stop offset="0.35" stopColor="#000" stopOpacity="0.1" /><Stop offset="1" stopColor="#000" stopOpacity="0" />
@@ -71,7 +71,7 @@ export function Blister({ settings: s, records, today, accent = color.primary, o
           {bandRow !== undefined && <Rect x={12} y={PAD + ROW * bandRow + 6} width={W - 24} height={ROW - 12} rx={(ROW - 12) / 2} fill="#000000" opacity={0.035} />}
           {cells.map((c) => {
             const x = cx(c.i), y = cy(c.r);
-            if (c.kind === 'rest') return <Circle key={c.n} cx={x} cy={y} r={5} fill="#C7CAD1" />;
+            if (c.kind === 'rest') return <Circle key={c.n} cx={x} cy={y} r={5} fill="#CFC4DA" />;
             if (c.empty) {
               return (
                 <Path key={c.n} d={`M${x - R - 4} ${y} a${R + 4} ${R + 4} 0 1 0 ${(R + 4) * 2} 0 a${R + 4} ${R + 4} 0 1 0 ${-(R + 4) * 2} 0`} fill="url(#well)" />
@@ -109,7 +109,7 @@ export function Blister({ settings: s, records, today, accent = color.primary, o
 }
 
 const b = StyleSheet.create({
-  card: { backgroundColor: color.card, borderRadius: 28, padding: 12, paddingTop: 10 },
+  card: { backgroundColor: color.card, borderRadius: 28, padding: 12, paddingTop: 10, borderWidth: 1, borderColor: color.edge },
   days: { flexDirection: 'row', paddingHorizontal: `${(PAD / W) * 100}%`, marginBottom: 6 },
   dow: { flex: 1, fontSize: 11, lineHeight: 14, fontWeight: '600' },
   pack: { width: '100%', aspectRatio: W / H },

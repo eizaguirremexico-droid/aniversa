@@ -7,7 +7,7 @@ import { Animated, Easing, Image, Linking, Modal, Platform, Pressable, StyleShee
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Mascot, Say } from '../Mascot';
 import { color, maxWidth, mood, radius, space } from '../theme';
-import { Button, Chip, IconBtn, Press, Txt, haptic, nativeDriver, ui } from '../ui';
+import { Backdrop, Button, Chip, IconBtn, Press, Txt, haptic, nativeDriver, ui } from '../ui';
 
 type P = {
   visible: boolean;
@@ -142,6 +142,7 @@ function Celebrate({ streak, nextLabel, onClose }: { streak: number; nextLabel: 
 
   return (
     <View style={c.party}>
+      <Backdrop tint={mood.done.soft} />
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch' }}>
         <Say tail="bottom"><Txt v="title" center>¡Eso! Ya me callo hasta {nextLabel}.</Txt></Say>
         <View style={{ marginTop: space.lg }}><Mascot mood="done" size={170} /></View>
@@ -177,5 +178,5 @@ const c = StyleSheet.create({
   ghostThumb: { width: '100%', height: '100%' },
   review: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: color.paper, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: space.xxl, maxWidth, width: '100%', alignSelf: 'center' },
   peek: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: color.fill, borderRadius: radius.pill, paddingVertical: 10, paddingHorizontal: 14, alignSelf: 'flex-start', marginTop: space.md },
-  party: { flex: 1, alignItems: 'center', backgroundColor: mood.done.soft, padding: space.xl, paddingBottom: space.xxxl },
+  party: { flex: 1, alignItems: 'center', padding: space.xl, paddingBottom: space.xxxl },
 });
