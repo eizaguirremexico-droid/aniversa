@@ -26,7 +26,8 @@ export type Settings = {
   since: string;
 };
 
-export type DoseRecord = { file: string; at: number };
+/** `due`: minuto del día en que tocaba, para medir la puntualidad. */
+export type DoseRecord = { file: string; at: number; due?: number };
 export type Records = Record<string, DoseRecord>;
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -87,3 +88,14 @@ export const fmtLong = (k: string) => {
   const d = parseKey(k);
   return `${DAY_LONG[d.getDay()]} ${d.getDate()} de ${MON_LONG[d.getMonth()]}`;
 };
+
+/** Minutos de retraso de un registro (negativo = antes de la hora). */
+export const delayMin = (r: DoseRecord, s: Settings) => {
+  const d = new Date(r.at);
+  return d.getHours() * 60 + d.getMinutes() - (r.due ?? s.hour * 60 + s.minute);
+};
+/** A tiempo = hasta 30 minutos después de la hora. */
+export const ON_TIME = 30;
+export const fmtDur = (min: number) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${min % 60} min`);
+export const fmtDurShort = (min: number) => (min < 60 ? `${min}m` : `${Math.floor(min / 60)}h ${String(min % 60).padStart(2, '0')}m`);
+export const MONTHS = MON_LONG;

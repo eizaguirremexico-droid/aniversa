@@ -1,9 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Blister } from '../Blister';
-import { PACKS, type Records, type Settings, addDays, cycleDay, diffDays, dow, fmtDay, fmtLong, fmtTime, kindOf, nextPillDay, parseKey } from '../pack';
-import { photoUri } from '../store';
-import { Card, IconBubble, PrimaryButton, Ring, SoftButton, T, ui } from '../ui';
+import {
+  CYCLE, ON_TIME, PACKS, type Records, type Settings, addDays, cycleDay, cycleStart, delayMin, diffDays, dow, fmtDay, fmtDur, fmtDurShort, fmtLong, fmtTime, kindOf, nextPillDay,
+} from '../pack';
+import { slots } from '../plan';
+import { color, maxWidth, mood, radius, space, type MoodName } from '../theme';
+import { Bubble, Button, Card, Chip, Press, Txt, ui } from '../ui';
 
 export const streakOf = (s: Settings, records: Records, today: string) => {
   let n = 0;
@@ -15,157 +19,146 @@ export const streakOf = (s: Settings, records: Records, today: string) => {
   return n;
 };
 
-type P = { settings: Settings; records: Records; today: string; now: Date; notifOk: boolean; onPhoto: () => void; onView: (u: string) => void };
+export const moodOf = (s: Settings, records: Records, today: string, now: Date): MoodName => {
+  if (kindOf(s, today) === 'rest') return 'rest';
+  if (records[today]) return 'done';
+  return now.getHours() * 60 + now.getMinutes() >= s.hour * 60 + s.minute ? 'due' : 'wait';
+};
 
-export function Home({ settings: s, records, today, now, notifOk, onPhoto, onView }: P) {
-  const kind = kindOf(s, today);
+type P = { settings: Settings; records: Records; today: string; now: Date; notifOk: boolean; onPhoto: () => void; onDay: (day: string) => void };
+
+export function Home({ settings: s, records, today, now, notifOk, onPhoto, onDay }: P) {
+  const top = useSafeAreaInsets().top;
+  const name = moodOf(s, records, today, now);
+  const m = mood[name];
   const rec = records[today];
-  const yesterday = records[addDays(today, -1)];
   const total = PACKS[s.pack].active + PACKS[s.pack].placebo;
   const pillNo = cycleDay(s, today) + 1;
   const time = fmtTime(s.hour, s.minute);
-  const late = now.getHours() * 60 + now.getMinutes() >= s.hour * 60 + s.minute;
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const dueMin = s.hour * 60 + s.minute;
   const next = nextPillDay(s, today);
   const nextLabel = next === addDays(today, 1) ? 'mañana' : `el ${fmtDay(next)}`;
   const streak = streakOf(s, records, today);
+  const placebo = kindOf(s, today) === 'placebo';
+  const late = rec ? delayMin(rec, s) : 0;
+  const yesterday = addDays(today, -1);
+  const missedYesterday = !records[yesterday] && kindOf(s, yesterday) !== 'rest' && diffDays(s.since, yesterday) >= 0;
+
+  // El titular cambia con el estado: cuánto falta, cuánto llevas tarde o a qué hora la tomaste.
+  const head = {
+    wait: { label: 'Faltan', big: fmtDurShort(dueMin - nowMin), sub: `Hoy a las ${time}. Puedes registrarla desde ya.` },
+    due: { label: nowMin - dueMin < 1 ? 'Es ahora' : 'Vas tarde', big: nowMin - dueMin < 1 ? time : fmtDurShort(nowMin - dueMin), sub: `Van ${Math.min(slots(s).length, Math.floor((nowMin - dueMin) / s.intervalMin) + 1)} avisos. No paro hasta ver la foto.` },
+    done: { label: 'Tomada a las', big: rec ? fmtTime(new Date(rec.at).getHours(), new Date(rec.at).getMinutes()) : '', sub: `${late <= ON_TIME ? 'A tiempo' : `${fmtDur(late)} tarde`}. Avisos apagados hasta ${nextLabel} a las ${time}.` },
+    rest: { label: 'Descanso', big: `${cycleDay(s, today) - PACKS[s.pack].active + 1} de ${CYCLE - PACKS[s.pack].active}`, sub: `Sin pastilla hoy. Blíster nuevo ${nextLabel} a las ${time}.` },
+  }[name];
+
+  const left = total - cycleDay(s, today) - (rec ? 1 : 0);
+  const packEnd = addDays(cycleStart(s, today), total - 1);
 
   return (
-    <ScrollView contentContainerStyle={ui.page} showsVerticalScrollIndicator={false}>
-      <View style={h.header}>
-        <View>
-          <Text style={ui.kicker}>{fmtLong(today)}</Text>
-          <Text style={ui.h1}>Hoy</Text>
-        </View>
-        <View style={h.streak}>
-          <Ionicons name="flame" size={16} color={streak ? T.warn : T.faint} />
-          <Text style={[h.streakText, !streak && { color: T.faint }]}>{streak}</Text>
-        </View>
-      </View>
-
-      <View style={h.week}>
-        {[-3, -2, -1, 0, 1, 2, 3].map((o) => {
-          const d = addDays(today, o);
-          const k = kindOf(s, d);
-          const done = !!records[d];
-          const missed = !done && o < 0 && k !== 'rest' && diffDays(s.since, d) >= 0;
-          return (
-            <View key={o} style={h.day}>
-              <Text style={[h.dayName, o === 0 && { color: T.ink }]}>{dow(d).slice(0, 2)}</Text>
-              <View style={[h.dayDot, o === 0 && h.dayToday, done && h.dayDone, missed && h.dayMissed]}>
-                {done ? <Ionicons name="checkmark" size={16} color="#fff" /> : missed ? <Ionicons name="close" size={15} color={T.accent} /> : (
-                  <Text style={[h.dayNum, o === 0 && { color: T.ink }]}>{parseKey(d).getDate()}</Text>
-                )}
-              </View>
+    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 120 }} style={{ backgroundColor: color.paper }}>
+      <View style={[h.hero, { backgroundColor: m.bg, paddingTop: top + space.md }]}>
+        <View style={h.inner}>
+          <View style={ui.between}>
+            <Txt v="label" style={{ opacity: 0.7 }}>{fmtLong(today)}</Txt>
+            <View style={h.streak}>
+              <Ionicons name="flame" size={15} color={streak ? '#FFB020' : color.faint} />
+              <Txt v="title" c={color.paper}>{streak}</Txt>
             </View>
-          );
-        })}
-      </View>
-
-      {!notifOk && (
-        <Pressable onPress={() => Linking.openSettings()}>
-          <Card style={h.alert}>
-            <IconBubble name="notifications-off" color={T.warn} bg="#fff" />
-            <View style={{ flex: 1 }}>
-              <Text style={ui.h2}>Notificaciones apagadas</Text>
-              <Text style={ui.small}>Toca para activarlas; sin ellas no puedo avisarte.</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color={T.sub} />
-          </Card>
-        </Pressable>
-      )}
-
-      <Card style={h.hero}>
-        {kind === 'rest' ? (
-          <>
-            <IconBubble name="cafe-outline" size={72} />
-            <Text style={h.title}>Semana de descanso</Text>
-            <Text style={[ui.body, h.center]}>Empiezas blíster nuevo {nextLabel} a las {time}. Ese día vuelven los recordatorios.</Text>
-          </>
-        ) : (
-          <>
-            <Ring size={176} stroke={14} progress={(rec ? pillNo : pillNo - 1) / total} color={rec ? T.ok : T.accent}>
-              {rec ? <Ionicons name="checkmark" size={30} color={T.ok} style={{ marginBottom: -4 }} /> : <Text style={h.ringLabel}>{kind === 'placebo' ? 'placebo' : 'pastilla'}</Text>}
-              <Text style={h.ringNum}>{pillNo}</Text>
-              <Text style={h.ringSub}>de {total}</Text>
-            </Ring>
-
-            {rec ? (
-              <>
-                <Text style={h.title}>Registrada a las {fmtTime(new Date(rec.at).getHours(), new Date(rec.at).getMinutes())}</Text>
-                <Text style={[ui.body, h.center]}>Recordatorios apagados. El siguiente es {nextLabel} a las {time}.</Text>
-                <Pressable style={h.proof} onPress={() => onView(photoUri(rec.file))}>
-                  <Image source={{ uri: photoUri(rec.file) }} style={h.proofImg} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={h.proofTitle}>Foto de hoy</Text>
-                    <Text style={ui.small}>Toca para verla</Text>
-                  </View>
-                  <SoftButton label="Repetir" icon="camera-outline" onPress={onPhoto} />
-                </Pressable>
-              </>
-            ) : (
-              <>
-                <Text style={h.title}>{late ? 'Ya es hora de tu pastilla' : `Hoy a las ${time}`}</Text>
-                <View style={[h.pillChip, late && { backgroundColor: T.accentSoft }]}>
-                  <Ionicons name={late ? 'notifications' : 'notifications-outline'} size={14} color={late ? T.accent : T.sub} />
-                  <Text style={[h.pillChipText, late && { color: T.accent }]}>
-                    {late ? `Insistiendo cada ${s.intervalMin} min` : `Insistiré cada ${s.intervalMin} min hasta ver la foto`}
-                  </Text>
-                </View>
-                <PrimaryButton label="Tomar foto del blíster" icon="camera" onPress={onPhoto} style={{ marginTop: 18 }} />
-                {yesterday && (
-                  <Pressable style={h.proof} onPress={() => onView(photoUri(yesterday.file))}>
-                    <Image source={{ uri: photoUri(yesterday.file) }} style={h.proofImg} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={h.proofTitle}>Foto de ayer</Text>
-                      <Text style={ui.small}>En la de hoy debe faltar una más</Text>
-                    </View>
-                    <Ionicons name="chevron-forward" size={18} color={T.faint} />
-                  </Pressable>
-                )}
-              </>
-            )}
-          </>
-        )}
-      </Card>
-
-      <Card style={{ gap: 14 }}>
-        <View style={h.header}>
-          <Text style={ui.h2}>Tu blíster</Text>
-          <View style={h.legend}>
-            <View style={[h.legendDot, { backgroundColor: '#5B6470' }]} /><Text style={ui.small}>tomada</Text>
-            <View style={[h.legendDot, { backgroundColor: '#7FB77E' }]} /><Text style={ui.small}>placebo</Text>
           </View>
+
+          <View style={{ marginTop: space.xl }}>
+            <Txt v="h2">{head.label}</Txt>
+            <Txt v="mega" lines={1} style={{ marginTop: -2 }}>{head.big}</Txt>
+            <Txt v="body" style={{ opacity: 0.8, marginTop: space.xs }}>{head.sub}</Txt>
+          </View>
+
+          <View style={{ marginTop: space.xl }}>
+            <Blister settings={s} records={records} today={today} onToday={onPhoto} onDay={onDay} />
+          </View>
+
+          {name === 'rest' ? null : rec ? (
+            <View style={[ui.row, { gap: space.sm, marginTop: space.lg }]}>
+              <Button label="Ver foto" icon="image" onPress={() => onDay(today)} style={{ flex: 1, alignSelf: 'auto' }} />
+              <Button label="Repetir" icon="camera" tone="ghost" onPress={onPhoto} style={{ flex: 1, alignSelf: 'auto' }} />
+            </View>
+          ) : (
+            <Button testID="cta" label={`Sacar ${placebo ? 'el placebo' : 'la pastilla'} ${pillNo}`} icon="camera" onPress={onPhoto} style={{ marginTop: space.lg }} />
+          )}
         </View>
-        <Blister settings={s} records={records} today={today} />
-      </Card>
+      </View>
+
+      <View style={[ui.page, { marginTop: space.xl }]}>
+        {!notifOk && (
+          <Press onPress={() => Linking.openSettings()}>
+            <Card bg={mood.due.soft} style={h.alert}>
+              <Bubble name="notifications-off" bg={color.card} fg={mood.due.deep} />
+              <View style={{ flex: 1 }}>
+                <Txt v="title">Los avisos están apagados</Txt>
+                <Txt v="small" c={color.muted}>Toca para activarlos en los ajustes del teléfono.</Txt>
+              </View>
+              <Ionicons name="arrow-forward" size={18} color={color.ink} />
+            </Card>
+          </Press>
+        )}
+
+        {missedYesterday && (
+          <Card bg={mood.due.soft} style={h.alert}>
+            <Bubble name="alert" bg={color.card} fg={mood.due.deep} />
+            <View style={{ flex: 1 }}>
+              <Txt v="title">Ayer no hubo foto</Txt>
+              <Txt v="small" c={color.muted}>Si no la tomaste, revisa el instructivo de tu anticonceptivo para saber qué hacer.</Txt>
+            </View>
+          </Card>
+        )}
+
+        <View style={[ui.row, { gap: space.md, alignItems: 'stretch' }]}>
+          <Card style={h.tile}>
+            <Txt v="label" c={color.muted}>Últimos 7 días</Txt>
+            <View style={h.bars}>
+              {[-6, -5, -4, -3, -2, -1, 0].map((o) => {
+                const d = addDays(today, o);
+                const r = records[d];
+                const off = kindOf(s, d) === 'rest' || diffDays(s.since, d) < 0;
+                const delay = r ? Math.max(0, delayMin(r, s)) : 0;
+                const hgt = r ? 22 + Math.min(delay, 120) / 120 * 34 : 8;
+                const bg = r ? (delay <= ON_TIME ? mood.done.bg : mood.due.bg) : off || o === 0 ? color.fill : mood.due.soft;
+                return (
+                  <View key={o} style={h.barCol}>
+                    <View style={[h.bar, { height: hgt, backgroundColor: bg }]} />
+                    <Txt v="small" c={o === 0 ? color.ink : color.faint} style={{ fontSize: 11 }}>{dow(d).slice(0, 1)}</Txt>
+                  </View>
+                );
+              })}
+            </View>
+            <Txt v="small" c={color.muted}>Barra baja y verde: a tiempo.</Txt>
+          </Card>
+
+          <Card style={h.tile} bg={left <= 7 && name !== 'rest' ? mood.rest.soft : color.card}>
+            <Txt v="label" c={color.muted}>Te quedan</Txt>
+            <Txt v="display" style={{ marginTop: space.sm }}>{name === 'rest' ? 0 : left}</Txt>
+            <Txt v="small" c={color.muted} style={{ marginTop: space.xs }}>
+              {name === 'rest' ? `Empiezas blíster ${nextLabel}.` : left <= 7 ? `Se acaba el ${fmtDay(packEnd)}. Ten listo el siguiente.` : `Este blíster se acaba el ${fmtDay(packEnd)}.`}
+            </Txt>
+          </Card>
+        </View>
+
+        <View style={[ui.row, { gap: space.sm, justifyContent: 'center', marginTop: space.xs }]}>
+          <Chip icon="finger-print" label="Toca la pastilla de hoy para registrarla" bg="transparent" fg={color.muted} />
+        </View>
+      </View>
     </ScrollView>
   );
 }
 
 const h = StyleSheet.create({
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  streak: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: T.card, borderRadius: 99, paddingVertical: 8, paddingHorizontal: 14 },
-  streakText: { fontSize: 16, fontWeight: '800', color: T.ink },
-  week: { flexDirection: 'row', justifyContent: 'space-between' },
-  day: { alignItems: 'center', gap: 6, flex: 1 },
-  dayName: { fontSize: 11, fontWeight: '700', color: T.faint, letterSpacing: 0.4 },
-  dayDot: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: T.chip },
-  dayToday: { backgroundColor: T.card, borderWidth: 2, borderColor: T.ink },
-  dayDone: { backgroundColor: T.ok, borderWidth: 0 },
-  dayMissed: { backgroundColor: T.accentSoft },
-  dayNum: { fontSize: 14, fontWeight: '700', color: T.faint },
-  alert: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: T.warnSoft, padding: 14 },
-  hero: { alignItems: 'center', paddingTop: 28, paddingBottom: 22 },
-  center: { textAlign: 'center', marginTop: 6 },
-  ringLabel: { fontSize: 12, fontWeight: '700', color: T.sub, textTransform: 'uppercase', letterSpacing: 1 },
-  ringNum: { fontSize: 64, fontWeight: '800', color: T.ink, letterSpacing: -3, lineHeight: 68 },
-  ringSub: { fontSize: 14, fontWeight: '600', color: T.sub, marginTop: -4 },
-  title: { fontSize: 24, fontWeight: '800', color: T.ink, letterSpacing: -0.5, textAlign: 'center', marginTop: 20 },
-  pillChip: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: T.chip, borderRadius: 99, paddingVertical: 7, paddingHorizontal: 12, marginTop: 10 },
-  pillChipText: { fontSize: 13, fontWeight: '600', color: T.sub },
-  proof: { flexDirection: 'row', alignItems: 'center', gap: 12, alignSelf: 'stretch', backgroundColor: T.bg, borderRadius: 18, padding: 10, marginTop: 16 },
-  proofImg: { width: 52, height: 52, borderRadius: 12, backgroundColor: T.line },
-  proofTitle: { fontSize: 15, fontWeight: '700', color: T.ink },
-  legend: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  legendDot: { width: 9, height: 9, borderRadius: 5, marginLeft: 6 },
+  hero: { borderBottomLeftRadius: radius.xl, borderBottomRightRadius: radius.xl, paddingBottom: space.xxl },
+  inner: { paddingHorizontal: space.xl, maxWidth, width: '100%', alignSelf: 'center' },
+  streak: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: color.ink, borderRadius: radius.pill, paddingVertical: 6, paddingHorizontal: 12 },
+  alert: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg, shadowOpacity: 0 },
+  tile: { flex: 1, padding: space.lg },
+  bars: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', height: 78, marginVertical: space.sm },
+  barCol: { alignItems: 'center', justifyContent: 'flex-end', gap: 4, flex: 1 },
+  bar: { width: 12, borderRadius: 6 },
 });

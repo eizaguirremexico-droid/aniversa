@@ -1,74 +1,70 @@
-// Editores de cada ajuste: se usan tanto en la configuración inicial como en Ajustes.
+// Editores de cada ajuste: se usan en la configuración inicial y en Ajustes.
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Blister } from './Blister';
 import { CYCLE, PACKS, PACK_ORDER, type Settings, addDays, cycleDay, fmtTime, kindOf } from './pack';
 import { slots } from './plan';
-import { T, tap, ui, type IconName } from './ui';
+import { color, mood, radius, space } from './theme';
+import { Card, IconBtn, Press, Txt, ui, type IconName } from './ui';
 
 type P = { value: Settings; today: string; onChange: (patch: Partial<Settings>) => void };
 
 const PRESETS: { label: string; icon: IconName; hour: number }[] = [
-  { label: 'Mañana', icon: 'sunny-outline', hour: 8 },
-  { label: 'Tarde', icon: 'partly-sunny-outline', hour: 14 },
-  { label: 'Noche', icon: 'moon-outline', hour: 21 },
+  { label: 'Mañana', icon: 'sunny', hour: 8 },
+  { label: 'Tarde', icon: 'partly-sunny', hour: 14 },
+  { label: 'Noche', icon: 'moon', hour: 21 },
 ];
 
-function Step({ icon, onPress, testID }: { icon: IconName; onPress: () => void; testID?: string }) {
-  return (
-    <Pressable testID={testID} hitSlop={10} onPress={() => { tap(); onPress(); }} style={({ pressed }) => [e.step, pressed && { backgroundColor: T.line }]}>
-      <Ionicons name={icon} size={22} color={T.ink} />
-    </Pressable>
-  );
-}
-
 export function TimeEditor({ value: v, onChange }: P) {
-  const preset = (h: number) => v.minute === 0 && v.hour === h;
+  const on = (h: number) => v.minute === 0 && v.hour === h;
   return (
-    <View style={{ gap: 18 }}>
-      <View style={e.presets}>
+    <View style={{ gap: space.md }}>
+      <View style={[ui.row, { gap: space.sm }]}>
         {PRESETS.map((p) => (
-          <Pressable key={p.label} onPress={() => { tap(); onChange({ hour: p.hour, minute: 0 }); }} style={[e.preset, preset(p.hour) && e.on]}>
-            <Ionicons name={p.icon} size={26} color={preset(p.hour) ? '#fff' : T.ink} />
-            <Text style={[e.presetText, preset(p.hour) && { color: '#fff' }]}>{p.label}</Text>
-          </Pressable>
+          <Press key={p.label} onPress={() => onChange({ hour: p.hour, minute: 0 })} style={[e.tile, on(p.hour) && e.tileOn]}>
+            <Ionicons name={p.icon} size={24} color={on(p.hour) ? mood.rest.bg : color.ink} />
+            <Txt v="title" c={on(p.hour) ? color.paper : color.ink}>{p.label}</Txt>
+          </Press>
         ))}
       </View>
-      <View style={[ui.card, e.timeCard]}>
+      <Card style={e.dial}>
         <View style={e.col}>
-          <Step icon="chevron-up" onPress={() => onChange({ hour: (v.hour + 1) % 24 })} />
-          <Text style={e.big}>{String(v.hour).padStart(2, '0')}</Text>
-          <Step icon="chevron-down" onPress={() => onChange({ hour: (v.hour + 23) % 24 })} />
+          <IconBtn name="chevron-up" onPress={() => onChange({ hour: (v.hour + 1) % 24 })} />
+          <Txt v="mega" style={e.num}>{String(v.hour).padStart(2, '0')}</Txt>
+          <IconBtn name="chevron-down" onPress={() => onChange({ hour: (v.hour + 23) % 24 })} />
         </View>
-        <Text style={[e.big, { color: T.faint, marginHorizontal: 6 }]}>:</Text>
+        <Txt v="mega" c={color.faint}>:</Txt>
         <View style={e.col}>
-          <Step icon="chevron-up" onPress={() => onChange({ minute: (v.minute + 5) % 60 })} />
-          <Text style={e.big}>{String(v.minute).padStart(2, '0')}</Text>
-          <Step icon="chevron-down" onPress={() => onChange({ minute: (v.minute + 55) % 60 })} />
+          <IconBtn name="chevron-up" onPress={() => onChange({ minute: (v.minute + 5) % 60 })} />
+          <Txt v="mega" style={e.num}>{String(v.minute).padStart(2, '0')}</Txt>
+          <IconBtn name="chevron-down" onPress={() => onChange({ minute: (v.minute + 55) % 60 })} />
         </View>
-      </View>
+      </Card>
     </View>
   );
 }
 
 export function PackEditor({ value: v, onChange }: P) {
   return (
-    <View style={{ gap: 10 }}>
+    <View style={{ gap: space.sm }}>
       {PACK_ORDER.map((k) => {
         const p = PACKS[k];
         const on = v.pack === k;
         return (
-          <Pressable key={k} onPress={() => { tap(); onChange({ pack: k }); }} style={[ui.card, e.option, on && e.optionOn]}>
-            <View style={{ flex: 1, gap: 8 }}>
-              <Text style={ui.h2}>{p.short}</Text>
-              <View style={e.dots}>
-                {Array.from({ length: CYCLE }, (_, i) => (
-                  <View key={i} style={[e.dot, i >= p.active && { backgroundColor: i < p.active + p.placebo ? '#7FB77E' : 'transparent', borderColor: T.line, borderWidth: i < p.active + p.placebo ? 0 : 1 }]} />
-                ))}
-              </View>
+          <Press key={k} onPress={() => onChange({ pack: k })} style={[e.option, on && e.tileOn]}>
+            <View style={e.dots}>
+              {Array.from({ length: CYCLE }, (_, i) => {
+                const placebo = i >= p.active && i < p.active + p.placebo;
+                const rest = i >= p.active + p.placebo;
+                return <View key={i} style={[e.dot, { backgroundColor: rest ? 'transparent' : placebo ? color.placebo : on ? color.paper : color.foilDeep }, rest && { borderWidth: 1, borderColor: on ? color.muted : color.faint }]} />;
+              })}
             </View>
-            <Ionicons name={on ? 'checkmark-circle' : 'ellipse-outline'} size={26} color={on ? T.accent : T.faint} />
-          </Pressable>
+            <View style={{ flex: 1 }}>
+              <Txt v="h2" c={on ? color.paper : color.ink}>{p.short}</Txt>
+              <Txt v="small" c={on ? color.faint : color.muted}>{p.label}</Txt>
+            </View>
+            {on && <Ionicons name="checkmark-circle" size={26} color={mood.done.bg} />}
+          </Press>
         );
       })}
     </View>
@@ -80,17 +76,17 @@ export function PillEditor({ value: v, today, onChange }: P) {
   const set = (x: number) => onChange({ packStart: addDays(today, -((((x - 1) % CYCLE) + CYCLE) % CYCLE)) });
   const kind = kindOf(v, today);
   return (
-    <View style={{ gap: 14 }}>
-      <View style={[ui.card, e.timeCard, { gap: 22 }]}>
-        <Step icon="remove" onPress={() => set(n - 1)} />
-        <View style={{ alignItems: 'center', minWidth: 90 }}>
-          <Text style={e.big}>{n}</Text>
-          <Text style={ui.small}>{kind === 'rest' ? 'descanso' : kind === 'placebo' ? 'placebo' : `de ${PACKS[v.pack].active + PACKS[v.pack].placebo}`}</Text>
+    <View style={{ gap: space.md }}>
+      <Card style={[e.dial, { gap: space.xl }]}>
+        <IconBtn name="remove" size={52} onPress={() => set(n - 1)} />
+        <View style={{ alignItems: 'center', minWidth: 110 }}>
+          <Txt v="mega" style={e.num}>{n}</Txt>
+          <Txt v="label" c={color.muted}>{kind === 'rest' ? 'descanso' : kind === 'placebo' ? 'placebo' : `de ${PACKS[v.pack].active + PACKS[v.pack].placebo}`}</Txt>
         </View>
-        <Step icon="add" testID="plus" onPress={() => set(n + 1)} />
-      </View>
+        <IconBtn testID="plus" name="add" size={52} onPress={() => set(n + 1)} />
+      </Card>
       <Blister settings={{ ...v, since: today }} records={{}} today={today} />
-      <Text style={[ui.small, { textAlign: 'center' }]}>Cuenta los huecos vacíos de tu blíster y suma uno.</Text>
+      <Txt v="small" c={color.muted} center>Cuenta los huecos vacíos de tu blíster y suma uno. El dibujo debe quedar igual al tuyo.</Txt>
     </View>
   );
 }
@@ -99,38 +95,42 @@ export function IntervalEditor({ value: v, onChange }: P) {
   const sl = slots(v);
   const last = sl[sl.length - 1];
   return (
-    <View style={{ gap: 14 }}>
-      <View style={e.presets}>
-        {[5, 10, 15, 30].map((m) => (
-          <Pressable key={m} onPress={() => { tap(); onChange({ intervalMin: m }); }} style={[e.preset, v.intervalMin === m && e.on]}>
-            <Text style={[e.intervalNum, v.intervalMin === m && { color: '#fff' }]}>{m}</Text>
-            <Text style={[e.presetText, v.intervalMin === m && { color: '#fff' }]}>min</Text>
-          </Pressable>
-        ))}
+    <View style={{ gap: space.md }}>
+      <View style={[ui.row, { gap: space.sm }]}>
+        {[5, 10, 15, 30].map((m) => {
+          const on = v.intervalMin === m;
+          return (
+            <Press key={m} onPress={() => onChange({ intervalMin: m })} style={[e.tile, on && e.tileOn]}>
+              <Txt v="display" c={on ? color.paper : color.ink} style={{ fontSize: 34, lineHeight: 36 }}>{m}</Txt>
+              <Txt v="chip" c={on ? color.faint : color.muted}>min</Txt>
+            </Press>
+          );
+        })}
       </View>
-      <View style={e.note}>
-        <Ionicons name="notifications-outline" size={20} color={T.accent} />
-        <Text style={[ui.small, { flex: 1, color: T.ink }]}>
-          {sl.length} avisos, de {fmtTime(v.hour, v.minute)} a {fmtTime(Math.floor(last / 60), last % 60)}. Se apagan en cuanto subes la foto.
-        </Text>
-      </View>
+      {/* Línea de tiempo: cada marca es un aviso. */}
+      <Card bg={mood.due.soft} style={{ shadowOpacity: 0, padding: space.lg, gap: space.sm }}>
+        <View style={e.ticks}>
+          {sl.slice(0, 36).map((_, i) => <View key={i} style={[e.tick, i === 0 && { height: 22, backgroundColor: color.ink }]} />)}
+        </View>
+        <View style={ui.between}>
+          <Txt v="chip">{fmtTime(v.hour, v.minute)}</Txt>
+          <Txt v="chip">{fmtTime(Math.floor(last / 60), last % 60)}</Txt>
+        </View>
+        <Txt v="small" c={mood.due.deep}>{sl.length} avisos como máximo. Se apagan en cuanto registras la foto.</Txt>
+      </Card>
     </View>
   );
 }
 
 const e = StyleSheet.create({
-  presets: { flexDirection: 'row', gap: 10 },
-  preset: { flex: 1, backgroundColor: T.card, borderRadius: 20, paddingVertical: 18, alignItems: 'center', gap: 6 },
-  on: { backgroundColor: T.ink },
-  presetText: { fontSize: 14, fontWeight: '600', color: T.ink },
-  intervalNum: { fontSize: 28, fontWeight: '800', color: T.ink, letterSpacing: -0.5 },
-  timeCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 16 },
-  col: { alignItems: 'center', gap: 4 },
-  big: { fontSize: 56, fontWeight: '800', color: T.ink, letterSpacing: -2, fontVariant: ['tabular-nums'], minWidth: 84, textAlign: 'center' },
-  step: { width: 44, height: 44, borderRadius: 22, backgroundColor: T.chip, alignItems: 'center', justifyContent: 'center' },
-  option: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderWidth: 2, borderColor: 'transparent' },
-  optionOn: { borderColor: T.accent },
-  dots: { flexDirection: 'row', flexWrap: 'wrap', gap: 3, width: 7 * 11 + 6 * 3 },
-  dot: { width: 11, height: 11, borderRadius: 6, backgroundColor: T.faint },
-  note: { flexDirection: 'row', gap: 10, alignItems: 'center', backgroundColor: T.accentSoft, borderRadius: 16, padding: 14 },
+  tile: { flex: 1, backgroundColor: color.card, borderRadius: radius.md, paddingVertical: space.lg, alignItems: 'center', gap: 6 },
+  tileOn: { backgroundColor: color.ink },
+  dial: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: space.lg, gap: space.sm },
+  col: { alignItems: 'center', gap: 2 },
+  num: { minWidth: 104, textAlign: 'center', fontVariant: ['tabular-nums'] },
+  option: { flexDirection: 'row', alignItems: 'center', gap: space.lg, backgroundColor: color.card, borderRadius: radius.md, padding: space.lg },
+  dots: { flexDirection: 'row', flexWrap: 'wrap', gap: 3, width: 7 * 9 + 6 * 3 },
+  dot: { width: 9, height: 9, borderRadius: 5 },
+  ticks: { flexDirection: 'row', alignItems: 'flex-end', gap: 3, height: 22 },
+  tick: { flex: 1, height: 12, borderRadius: 2, backgroundColor: mood.due.bg },
 });

@@ -30,7 +30,14 @@
       [
         "expo-notifications",
         {
-          "color": "#D6336C"
+          "color": "#1D1128"
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "La cámara se usa para tomar la foto de tu blíster como comprobante de la toma.",
+          "recordAudioAndroid": false
         }
       ],
       [
@@ -40,7 +47,9 @@
           "photosPermission": false,
           "microphonePermission": false
         }
-      ]
-    ]
+      ],
+      "expo-font"
+    ],
+    "backgroundColor": "#FFF7EC"
   }
 }
