@@ -3,11 +3,11 @@
 export type PackType = '21+7' | '24+4' | '28' | '21';
 export type DayKind = 'active' | 'placebo' | 'rest';
 
-export const PACKS: Record<PackType, { label: string; active: number; placebo: number }> = {
-  '21+7': { label: '28 pastillas (21 + 7 placebo)', active: 21, placebo: 7 },
-  '24+4': { label: '28 pastillas (24 + 4 placebo)', active: 24, placebo: 4 },
-  '28': { label: '28 pastillas (todas activas)', active: 28, placebo: 0 },
-  '21': { label: '21 pastillas + 7 días de descanso', active: 21, placebo: 0 },
+export const PACKS: Record<PackType, { label: string; short: string; active: number; placebo: number }> = {
+  '21+7': { short: '21 + 7 placebo', label: '28 pastillas (21 + 7 placebo)', active: 21, placebo: 7 },
+  '24+4': { short: '24 + 4 placebo', label: '28 pastillas (24 + 4 placebo)', active: 24, placebo: 4 },
+  '28': { short: '28 activas', label: '28 pastillas (todas activas)', active: 28, placebo: 0 },
+  '21': { short: '21 + descanso', label: '21 pastillas + 7 días de descanso', active: 21, placebo: 0 },
 };
 
 export const PACK_ORDER: PackType[] = ['21+7', '24+4', '28', '21'];
@@ -78,4 +78,12 @@ export const dow = (k: string) => DOW[parseKey(k).getDay()];
 export const fmtDay = (k: string) => {
   const d = parseKey(k);
   return `${DOW[d.getDay()].toLowerCase()} ${d.getDate()} ${MON[d.getMonth()]}`;
+};
+
+const DAY_LONG = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const MON_LONG = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+/** "lunes 28 de diciembre" */
+export const fmtLong = (k: string) => {
+  const d = parseKey(k);
+  return `${DAY_LONG[d.getDay()]} ${d.getDate()} de ${MON_LONG[d.getMonth()]}`;
 };

@@ -33,7 +33,9 @@ los que faltaban hoy y se reprograman para el siguiente día de toma
 
 ## Código
 
-- `App.tsx` — pantallas (Hoy, Historial, Ajustes)
+- `App.tsx` — estado, cámara y pestañas
+- `src/screens/` — Hoy, Historial, Ajustes y configuración inicial
+- `src/ui.tsx`, `src/editors.tsx`, `src/Blister.tsx` — sistema de diseño y componentes
 - `src/pack.ts` — lógica del blíster y fechas
 - `src/plan.ts` — qué notificaciones programar
 - `src/notify.ts` — permisos y programación con expo-notifications
