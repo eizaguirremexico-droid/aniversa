@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Linking, ScrollView, StyleSheet, View } from 'react-native';
+import { Image, Linking, ScrollView, StyleSheet, View } from 'react-native';
+import { art } from '../art';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Blister } from '../Blister';
 import {
@@ -60,15 +61,15 @@ export function Home({ settings: s, records, today, now, notifOk, onPhoto, onDay
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 120 }} style={{ backgroundColor: color.paper }}>
       <View style={[h.hero, { backgroundColor: m.bg, paddingTop: top + space.md }]}>
         <View style={h.inner}>
-          <View style={ui.between}>
-            <Txt v="label" style={{ opacity: 0.7 }}>{fmtLong(today)}</Txt>
-            <View style={h.streak}>
-              <Ionicons name="flame" size={15} color={streak ? '#FFB020' : color.faint} />
-              <Txt v="title" c={color.paper}>{streak}</Txt>
-            </View>
+          {/* El objeto 3D del estado asoma por la esquina. */}
+          <Image source={art.mood[name]} style={h.mascot} />
+          <Txt v="label" style={{ opacity: 0.7 }}>{fmtLong(today)}</Txt>
+          <View style={[h.streak, { marginTop: space.sm }]}>
+            <Ionicons name="flame" size={15} color={streak ? '#FFB020' : color.faint} />
+            <Txt v="title" c={color.paper}>{streak}</Txt>
           </View>
 
-          <View style={{ marginTop: space.xl }}>
+          <View style={{ marginTop: space.xxl }}>
             <Txt v="h2">{head.label}</Txt>
             <Txt v="mega" lines={1} style={{ marginTop: -2 }}>{head.big}</Txt>
             <Txt v="body" style={{ opacity: 0.8, marginTop: space.xs }}>{head.sub}</Txt>
@@ -155,7 +156,8 @@ export function Home({ settings: s, records, today, now, notifOk, onPhoto, onDay
 const h = StyleSheet.create({
   hero: { borderBottomLeftRadius: radius.xl, borderBottomRightRadius: radius.xl, paddingBottom: space.xxl },
   inner: { paddingHorizontal: space.xl, maxWidth, width: '100%', alignSelf: 'center' },
-  streak: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: color.ink, borderRadius: radius.pill, paddingVertical: 6, paddingHorizontal: 12 },
+  mascot: { position: 'absolute', right: space.md, top: -12, width: 122, height: 122 },
+  streak: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: color.ink, borderRadius: radius.pill, paddingVertical: 6, paddingHorizontal: 12 },
   alert: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg, shadowOpacity: 0 },
   tile: { flex: 1, padding: space.lg },
   bars: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', height: 78, marginVertical: space.sm },

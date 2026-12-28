@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, View } from 'react-native';
+import { art } from '../art';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Blister } from '../Blister';
 import { IntervalEditor, PackEditor, PillEditor, TimeEditor } from '../editors';
-import { type Settings, addDays } from '../pack';
+import { type Settings } from '../pack';
 import { color, maxWidth, mood, radius, space } from '../theme';
 import { Bubble, Button, IconBtn, Txt, ui, type IconName } from '../ui';
 
@@ -27,15 +27,13 @@ export function Onboarding({ initial, today, onDone }: { initial: Settings; toda
   const [d, setD] = useState(initial);
 
   if (i < 0) {
-    // Muestra un blíster a medio usar para que se entienda la idea de un vistazo.
-    const demo = { ...d, pack: '21+7' as const, packStart: addDays(today, -9), since: today };
     return (
       <View style={[o.welcome, { paddingTop: insets.top + space.xxl, paddingBottom: insets.bottom + space.lg }]}>
         <View style={o.inner}>
           <Txt v="label" style={{ opacity: 0.7 }}>Píldora al día</Txt>
           <Txt v="display" style={{ marginTop: space.sm }}>El recordatorio que no se deja ignorar.</Txt>
-          <View style={o.demo}><Blister settings={demo} records={{}} today={today} /></View>
-          <View style={{ gap: space.md, marginTop: space.xl }}>
+          <Image source={art.hero} style={o.demo} resizeMode="contain" />
+          <View style={{ gap: space.md }}>
             {PROMISES.map((p) => (
               <View key={p.icon} style={[ui.row, { gap: space.md }]}>
                 <Bubble name={p.icon} bg={color.ink} fg={mood.wait.bg} size={36} />
@@ -79,7 +77,7 @@ export function Onboarding({ initial, today, onDone }: { initial: Settings; toda
 const o = StyleSheet.create({
   welcome: { flex: 1, backgroundColor: mood.wait.bg, justifyContent: 'space-between' },
   inner: { paddingHorizontal: space.xl, maxWidth, width: '100%', alignSelf: 'center' },
-  demo: { marginTop: space.xxl, transform: [{ rotate: '-3deg' }] },
+  demo: { width: '116%', aspectRatio: 2.4, alignSelf: 'center', marginTop: space.sm, marginBottom: -space.lg },
   top: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.xl, paddingVertical: space.sm, maxWidth, width: '100%', alignSelf: 'center' },
   bar: { flex: 1, flexDirection: 'row', gap: 6 },
   seg: { flex: 1, height: 6, borderRadius: radius.pill, backgroundColor: color.line },

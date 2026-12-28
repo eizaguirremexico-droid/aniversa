@@ -5,6 +5,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Image, Linking, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { art } from '../art';
 import { color, maxWidth, mood, radius, space } from '../theme';
 import { Button, Chip, IconBtn, Press, Txt, haptic, nativeDriver, ui } from '../ui';
 
@@ -135,8 +136,8 @@ const PIECES = Array.from({ length: 18 }, (_, i) => ({
   left: `${(i * 37 + 11) % 100}%` as const,
   delay: (i * 90) % 700,
   rot: (i * 47) % 360,
-  tint: [color.ink, '#FFFFFF', mood.wait.bg, mood.due.bg, color.placebo][i % 5],
-  w: 14 + (i % 3) * 6,
+  img: art.capsules[i % 3],
+  w: 44 + (i % 3) * 22,
 }));
 
 function Celebrate({ streak, nextLabel, onClose }: { streak: number; nextLabel: string; onClose: () => void }) {
@@ -152,15 +153,13 @@ function Celebrate({ streak, nextLabel, onClose }: { streak: number; nextLabel: 
   return (
     <Pressable style={[c.party, { backgroundColor: mood.done.bg }]} onPress={onClose}>
       {PIECES.map((pc, i) => (
-        <Animated.View key={i} style={{
-          position: 'absolute', top: -30, left: pc.left, width: pc.w, height: pc.w * 0.46, borderRadius: 99, backgroundColor: pc.tint,
-          transform: [{ translateY: fall[i].interpolate({ inputRange: [0, 1], outputRange: [0, 950] }) }, { rotate: `${pc.rot}deg` }],
+        <Animated.Image key={i} source={pc.img} style={{
+          position: 'absolute', top: -90, left: pc.left, width: pc.w, height: pc.w,
+          transform: [{ translateY: fall[i].interpolate({ inputRange: [0, 1], outputRange: [0, 1050] }) }, { rotate: fall[i].interpolate({ inputRange: [0, 1], outputRange: [`${pc.rot}deg`, `${pc.rot + 220}deg`] }) }],
         }} />
       ))}
-      <Animated.View style={[c.badge, { transform: [{ scale: pop }] }]}>
-        <Ionicons name="checkmark" size={64} color={mood.done.bg} />
-      </Animated.View>
-      <Txt v="mega" center style={{ marginTop: space.xxl }}>¡Listo!</Txt>
+      <Animated.Image source={art.mood.done} style={[c.badge, { transform: [{ scale: pop }] }]} />
+      <Txt v="mega" center style={{ marginTop: space.sm }}>¡Listo!</Txt>
       <Txt v="h2" center style={{ marginTop: space.sm }}>{streak === 1 ? '1 día seguido' : `${streak} días seguidos`}</Txt>
       <Txt v="body" center style={{ opacity: 0.75, marginTop: space.sm, paddingHorizontal: space.xxxl }}>Avisos apagados. Nos vemos {nextLabel}.</Txt>
       <View style={{ marginTop: space.xxl }}><Chip label="Toca para cerrar" bg="rgba(29,17,40,0.1)" /></View>
@@ -191,5 +190,5 @@ const c = StyleSheet.create({
   review: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: color.paper, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: space.xxl, maxWidth, width: '100%', alignSelf: 'center' },
   peek: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: color.fill, borderRadius: radius.pill, paddingVertical: 10, paddingHorizontal: 14, alignSelf: 'flex-start', marginTop: space.md },
   party: { flex: 1, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  badge: { width: 128, height: 128, borderRadius: 64, backgroundColor: color.ink, alignItems: 'center', justifyContent: 'center' },
+  badge: { width: 210, height: 210 },
 });
