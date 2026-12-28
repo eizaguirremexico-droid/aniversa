@@ -56,10 +56,11 @@ Límites: está probado con una sola foto real de un blíster de 21+7; otras mar
 
 ## Pareja
 
-Quien toma la pastilla invita con un código de un solo uso (al final de la configuración o en Ajustes); su pareja entra con "Tengo un código". La pareja recibe un recordatorio diario a esa hora y un aviso cuando se registra la foto. Cualquiera de los dos puede cortar la conexión, y entonces se borra del servidor sin avisar al otro.
+Quien toma la pastilla invita con un código de un solo uso (al final de la configuración o en Ajustes); su pareja entra con "Tengo un código". La pareja recibe un recordatorio diario a esa hora y un aviso cuando se registra la foto. Cualquiera de los dos puede tomar la foto: se revisa en el teléfono que la toma, cuenta para ambos y apaga los avisos. Si la pareja se equivocó, quien toma la pastilla lo corrige con "No la he tomado". Cualquiera de los dos puede cortar la conexión, y entonces se borra del servidor sin avisar al otro.
 
-- `server/`: servidor sin dependencias. Guarda nombres, hora, zona horaria, próximos días de toma, la última toma y la dirección para avisos. No recibe la foto ni el tipo de pastilla. Se borra tras 90 días sin uso. Pruebas: `cd server && npm test`. Local: `npm run dev`.
-- `src/pair.ts`: cliente. El recordatorio de la pareja se programa en su propio teléfono; el aviso de "ya la tomó" sale del servidor. Si no hay red al registrar, se manda la próxima vez que se abra la app.
+- `server/`: servidor sin dependencias. Guarda nombres, hora, zona horaria, próximos días de toma, posición en el blíster, tomas recientes, quién las registró y la dirección para avisos. No recibe fotos. Se borra tras 90 días sin uso. Pruebas: `cd server && npm test`. Local: `npm run dev`.
+- `src/pair.ts`: cliente. El recordatorio de la pareja se programa en su propio teléfono; el aviso de "ya la tomó" sale del servidor. Si quien toma la pastilla registra sin red, se manda al volver a abrir la app; la pareja sí necesita red para registrar.
+- `src/background.ts`: cuando la pareja registra, un aviso invisible intenta apagar los recordatorios de ese día sin abrir la app. iOS y Android pueden retrasarlo o descartarlo; entonces se apagan al abrirla.
 
 La función solo aparece si se compila con `EXPO_PUBLIC_PAREJA_URL`. Para activarla en producción:
 

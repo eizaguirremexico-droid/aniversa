@@ -55,9 +55,8 @@ export function Calendar({ settings: s, records, today, onDay }: { settings: Set
               <View key={i} style={k.cell}>
                 {rec ? (
                   <Press onPress={() => onDay(d)} style={[k.dot, { borderWidth: 3, borderColor: delayMin(rec, s) <= ON_TIME ? mood.done.bg : color.late }]}>
-                    <Image source={{ uri: photoUri(rec.file) }} style={k.img} />
-                    <View style={k.scrim} />
-                    <Txt v="chip" c="#fff">{num}</Txt>
+                    {rec.file && <><Image source={{ uri: photoUri(rec.file) }} style={k.img} /><View style={k.scrim} /></>}
+                    <Txt v="chip" c={rec.file ? '#fff' : color.ink}>{num}</Txt>
                   </Press>
                 ) : (
                   <View style={[k.dot, missed && { backgroundColor: '#FFD9D0' }, d === today && { borderWidth: 2.5, borderColor: color.primary }, kind === 'rest' && tracked && { backgroundColor: mood.rest.soft }]}>

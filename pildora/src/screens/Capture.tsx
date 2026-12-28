@@ -16,7 +16,9 @@ type P = {
   title: string;
   /** Foto de ayer, para alinear y comparar. */
   ghostUri?: string;
-  streakAfter: number;
+  streakAfter?: number;
+  /** En el teléfono de la pareja: a quién se le registró. */
+  told?: string;
   nextLabel: string;
   onClose: () => void;
   /** Guarda la foto. Se llama antes de mostrar la celebración. */
@@ -43,6 +45,7 @@ export function Capture(p: P) {
   const [check, setCheck] = useState<Check>('busy');
   const [count, setCount] = useState(0);
   const [fails, setFails] = useState(0);
+  const saving = useRef(false);
   const root = useRef<Box>(null);
   const frame = useRef<Box>(null);
 
@@ -84,7 +87,9 @@ export function Capture(p: P) {
   };
   const confirm = async () => {
     if (!shot) return;
-    await p.onSave(shot, check === 'ok');
+    if (saving.current) return;
+    saving.current = true;
+    try { await p.onSave(shot, check === 'ok'); } catch { return; } finally { saving.current = false; } // el aviso ya se mostró
     haptic.win();
     setDone(true);
   };
@@ -93,13 +98,13 @@ export function Capture(p: P) {
     busy: { h: 'Revisando la foto…', s: 'Busco el hueco de hoy en el blíster.' },
     ok: { h: 'Veo el hueco de hoy', s: `La pastilla ${pillNo} ya no está. Conté ${count} en el blíster.` },
     no: { h: 'No veo el hueco de hoy', s: `Parece que la pastilla ${pillNo} sigue ahí, o la foto quedó movida. Pon cada pastilla dentro de un círculo.` },
-    skip: { h: 'No pude revisar esta foto', s: 'Se guardará como comprobante, marcada sin verificar.' },
+    skip: { h: 'No pude revisar esta foto', s: 'Se registrará marcada sin verificar.' },
   }[check];
 
   return (
     <Modal visible={p.visible} animationType="slide" onRequestClose={p.onClose} statusBarTranslucent>
       {done ? (
-        <Celebrate streak={p.streakAfter} nextLabel={p.nextLabel} onClose={p.onClose} />
+        <Celebrate streak={p.streakAfter} told={p.told} nextLabel={p.nextLabel} onClose={p.onClose} />
       ) : (
         <View ref={root} style={c.root}>
           {shot ? (
@@ -195,7 +200,7 @@ const BITS = Array.from({ length: 18 }, (_, i) => {
   return { x: Math.cos(ang) * far, y: Math.sin(ang) * far - 60, c: ['#17112B', '#FFFFFF', '#C9B6FF', '#FFD36B'][i % 4], w: i % 3 === 0 ? 22 : 12, r: `${(i * 47) % 180}deg` };
 });
 
-function Celebrate({ streak, nextLabel, onClose }: { streak: number; nextLabel: string; onClose: () => void }) {
+function Celebrate({ streak, told, nextLabel, onClose }: { streak?: number; told?: string; nextLabel: string; onClose: () => void }) {
   const pop = useRef(new Animated.Value(0)).current;
   const burst = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -227,8 +232,12 @@ function Celebrate({ streak, nextLabel, onClose }: { streak: number; nextLabel: 
         <Rise delay={80}><Txt v="over" center>Tomada</Txt></Rise>
         <Animated.View style={{ marginTop: space.lg, transform: [{ scale: pop }] }}><Mascot mood="done" size={170} /></Animated.View>
         <Rise delay={200} style={{ alignItems: 'center', marginTop: space.lg }}>
-          <Count to={streak} />
-          <Txt v="h1" center style={{ marginTop: -space.xs }}>{streak === 1 ? 'día de racha' : 'días de racha'}</Txt>
+          {streak !== undefined ? (
+            <>
+              <Count to={streak} />
+              <Txt v="h1" center style={{ marginTop: -space.xs }}>{streak === 1 ? 'día de racha' : 'días de racha'}</Txt>
+            </>
+          ) : <Txt v="h1" center>Quedó registrada para {told}</Txt>}
           <Txt v="body" c={color.muted} center style={{ marginTop: space.md }}>Ya me callo hasta {nextLabel}.</Txt>
         </Rise>
       </View>

@@ -1,7 +1,8 @@
-// Conexión con la pareja. Del teléfono solo salen: nombres, hora, qué días
-// toca y si hoy ya se tomó. La foto y el tipo de pastilla nunca se mandan.
+// Conexión con la pareja. Cualquiera de los dos puede registrar la toma. Del
+// teléfono solo salen: nombres, hora, qué días toca, la posición en el blíster
+// y quién registró. Las fotos nunca se mandan.
 import { createHandler, memoryStore } from '../server/core';
-import { type Records, type Settings, addDays, dayKey, kindOf } from './pack';
+import { PACKS, type Records, type Settings, addDays, cycleStart, dayKey, diffDays, kindOf } from './pack';
 
 const URL = process.env.EXPO_PUBLIC_PAREJA_URL ?? '';
 /** Sin servidor configurado, la función no aparece en la app. */
@@ -9,8 +10,8 @@ export const pairEnabled = !!URL;
 /** Demostración: el "servidor" vive en el navegador y no manda avisos. */
 export const pairDemo = URL === 'demo';
 
-export type Taken = { day: string; at: number };
-export type OwnerView = { name: string; minute: number; tz: number; days: string[]; taken: Taken | null };
+export type Taken = { day: string; at: number; verified: boolean };
+export type OwnerView = { name: string; minute: number; tz: number; days: string[]; start: string; rows: number; taken: (Taken & { by: 'owner' | 'partner' }) | null };
 export type Link =
   | { role: 'owner'; id: string; token: string; name: string; code: string; expires: number; partner: string | null }
   | { role: 'partner'; id: string; token: string; owner: OwnerView };
@@ -50,12 +51,13 @@ export const pairMessage = (e: unknown) => {
 };
 export const isGone = (e: unknown) => e instanceof PairError && e.message === 'sin-conexion';
 
-/** Los días en que toca pastilla, sin decir de qué tipo es. */
 const schedule = (s: Settings) => {
   const today = dayKey(new Date());
   return {
     minute: s.hour * 60 + s.minute,
     tz: new Date().getTimezoneOffset(),
+    start: cycleStart(s, today),
+    rows: Math.ceil((PACKS[s.pack].active + PACKS[s.pack].placebo) / 7),
     days: Array.from({ length: 60 }, (_, i) => addDays(today, i)).filter((d) => kindOf(s, d) !== 'rest'),
   };
 };
@@ -74,11 +76,28 @@ type Owner = Extract<Link, { role: 'owner' }>;
 type Partner = Extract<Link, { role: 'partner' }>;
 
 /** Manda cómo va el día. Se repite al abrir la app, así que un fallo de red se corrige solo. */
-export async function syncOwner(l: Owner, s: Settings, records: Records, push: string | null): Promise<Link> {
+export async function syncOwner(l: Owner, s: Settings, records: Records, push: string | null, deny?: number): Promise<{ link: Link; records: Records }> {
   const day = dayKey(new Date());
   const rec = records[day];
-  const { partner } = await call('sync', { id: l.id, token: l.token, push, schedule: schedule(s), taken: rec ? { day, at: rec.at } : null });
-  return { ...l, partner };
+  const { partner, takes } = await call('sync', { id: l.id, token: l.token, push, schedule: schedule(s), deny, taken: rec && !rec.by ? { day, at: rec.at, verified: !!rec.verified } : null });
+  return { link: { ...l, partner }, records: merge(s, records, partner, takes) };
+}
+
+/** Suma las tomas que registró la pareja y quita las suyas que ya no valen. Devuelve el mismo objeto si nada cambió. */
+function merge(s: Settings, records: Records, partner: string | null, takes: Taken[]): Records {
+  let out = records;
+  for (const t of takes) {
+    if (out[t.day] || diffDays(s.since, t.day) < 0) continue;
+    out = { ...out, [t.day]: { at: t.at, due: s.hour * 60 + s.minute, verified: t.verified, by: partner ?? 'Tu pareja' } };
+  }
+  return out;
+}
+
+/** La pareja registra la toma. Necesita red: si falla, no se da por registrada. */
+export async function takeFor(l: Partner, verified: boolean): Promise<Link> {
+  const now = new Date();
+  const { owner } = await call('take', { id: l.id, token: l.token, taken: { day: ownerDay(l.owner, now), at: now.getTime(), verified } });
+  return { ...l, owner };
 }
 
 export async function fetchOwner(l: Partner, push: string | null): Promise<Link> {
@@ -96,4 +115,6 @@ export async function leave(l: Link): Promise<void> {
 
 /** Día de hoy y hora de la pastilla según el teléfono de quien la toma. */
 export const ownerDay = (o: OwnerView, now: Date) => new Date(now.getTime() - o.tz * 60000).toISOString().slice(0, 10);
+/** Casilla del blíster que toca ese día (0 = primera). */
+export const ownerCell = (o: OwnerView, day: string) => ((diffDays(o.start, day) % 28) + 28) % 28;
 export const dueAt = (o: OwnerView, day: string) => Date.parse(`${day}T00:00:00Z`) + (o.minute + o.tz) * 60000;

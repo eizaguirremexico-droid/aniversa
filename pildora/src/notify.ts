@@ -50,11 +50,12 @@ const content = (n: number, safety?: boolean): Notifications.NotificationContent
 // Evita que dos reprogramaciones seguidas se pisen.
 let chain: Promise<unknown> = Promise.resolve();
 
-export const reschedule = (s: Settings, records: Records) => {
+/** `keep`: no quita de la pantalla los avisos ya mostrados. */
+export const reschedule = (s: Settings, records: Records, keep?: boolean) => {
   if (!native || !s.configured) return Promise.resolve();
   const run = async () => {
     await Notifications.cancelAllScheduledNotificationsAsync();
-    await Notifications.dismissAllNotificationsAsync();
+    if (!keep) await Notifications.dismissAllNotificationsAsync();
     for (const p of plan(s, records, new Date())) {
       await Notifications.scheduleNotificationAsync({
         content: content(p.n, p.kind === 'date' && p.safety),
@@ -97,7 +98,7 @@ export const schedulePartner = (o: OwnerView) => {
       const date = dueAt(o, day);
       if (date <= Date.now() || o.taken?.day === day) continue;
       await Notifications.scheduleNotificationAsync({
-        content: { title: `💊 Hora de la pastilla de ${o.name}`, body: 'Recuérdaselo. Te aviso cuando la registre.', sound: true },
+        content: { title: `💊 Hora de la pastilla de ${o.name}`, body: 'Recuérdaselo o toma tú la foto del blíster.', sound: true },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date, channelId: PAIR_CHANNEL },
       });
     }
@@ -111,6 +112,7 @@ export const cancelAll = async () => { if (native) await Notifications.cancelAll
 /** Llama a `f` cuando llega un aviso con la app abierta. */
 export const onNotice = (f: () => void) => {
   if (!native) return () => {};
+  // Los avisos invisibles también pasan por aquí.
   const sub = Notifications.addNotificationReceivedListener(f);
   return () => sub.remove();
 };

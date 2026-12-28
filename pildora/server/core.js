@@ -1,7 +1,8 @@
 // Servidor de "pareja": conecta dos teléfonos con un código de un solo uso.
 //
-// Guarda lo mínimo: los dos nombres, la hora, qué días toca y si hoy ya se
-// tomó. Nunca recibe la foto ni el tipo de pastilla. Es lógica pura: el
+// Cualquiera de los dos puede registrar la toma. Guarda lo mínimo: los nombres,
+// la hora, qué días toca, la posición en el blíster y quién registró. Nunca
+// recibe fotos ni la marca de la pastilla. Es lógica pura: el
 // almacén (`store`) y el envío de avisos (`push`) se inyectan, y así corre igual en
 // producción, en las pruebas y en la demostración del navegador.
 //
@@ -35,8 +36,16 @@ const int = (v, min, max) => {
 };
 const schedule = (v) => {
   if (!v || !Array.isArray(v.days) || v.days.length > 60 || !v.days.every((d) => DATE.test(d))) throw new Fail(400, 'datos');
-  return { minute: int(v.minute, 0, 1439), tz: int(v.tz, -900, 900), days: v.days };
+  if (!DATE.test(v.start)) throw new Fail(400, 'datos');
+  return { minute: int(v.minute, 0, 1439), tz: int(v.tz, -900, 900), days: v.days, start: v.start, rows: int(v.rows, 1, 4) };
 };
+const take = (v) => {
+  if (!DATE.test(v?.day)) throw new Fail(400, 'datos');
+  return { day: v.day, at: int(v.at, 0, Number.MAX_SAFE_INTEGER), verified: v.verified === true };
+};
+
+/** Tomas que registró la pareja, menos las que quien toma la pastilla corrigió. */
+const valid = (o, p) => (p?.takes ?? []).filter((t) => !(o.denied ?? []).includes(t.at));
 
 export function createHandler({ store, push }) {
   const read = async (k) => { const v = await store.get(k); return v ? JSON.parse(v) : null; };
@@ -49,7 +58,19 @@ export function createHandler({ store, push }) {
     return doc;
   };
 
-  const view = (o) => ({ name: o.name, ...o.schedule, taken: o.taken ?? null });
+  /** Lo que ve la pareja. Si los dos registraron el mismo día, manda quien la toma. */
+  const view = (o, p) => {
+    const mine = valid(o, p).at(-1);
+    const taken = mine && !(o.taken && o.taken.day >= mine.day) ? { ...mine, by: 'partner' } : o.taken ? { ...o.taken, by: 'owner' } : null;
+    return { name: o.name, ...o.schedule, taken };
+  };
+
+  /** Avisa al otro una sola vez por día, lo registre quien lo registre. Si falla, se reintenta. */
+  const notifyTaken = async (id, day, to, msg) => {
+    const once = `t:${id}:${day}`;
+    if (!(await store.set(once, '1', { ttl: 3 * DAY, nx: true }))) return;
+    try { await push(to, { ...msg, wake: true }); } catch { await store.del(once); }
+  };
 
   const ops = {
     /** Quien toma la pastilla crea la invitación. */
@@ -75,7 +96,7 @@ export function createHandler({ store, push }) {
       const token = hex(random(32));
       await write(`p:${id}`, { hash: await hash(token), name: who, push: pushToken(b.push) });
       await push(owner.push, { title: `${who} ya está contigo`, body: 'Le avisaré a la hora de tu pastilla y cuando la registres.' }).catch(() => {});
-      return { id, token, owner: view(owner) };
+      return { id, token, owner: view(owner, null) };
     },
 
     /**
@@ -85,25 +106,18 @@ export function createHandler({ store, push }) {
     async sync(b) {
       const o = await auth('o', b);
       let taken = o.taken;
-      if (b.taken) {
-        if (!DATE.test(b.taken.day)) throw new Fail(400, 'datos');
-        taken = { day: b.taken.day, at: int(b.taken.at, 0, Number.MAX_SAFE_INTEGER) };
-      }
-      const next = { ...o, push: pushToken(b.push) ?? o.push, schedule: schedule(b.schedule), taken };
+      if (b.taken) taken = take(b.taken);
+      const denied = b.deny == null ? (o.denied ?? []) : [...(o.denied ?? []), int(b.deny, 0, Number.MAX_SAFE_INTEGER)].slice(-10);
+      const next = { ...o, denied, push: pushToken(b.push) ?? o.push, schedule: schedule(b.schedule), taken };
       await write(`o:${b.id}`, next, { xx: true }); // si ya se cortó, no la revive
       const p = await read(`p:${b.id}`);
       if (p) await write(`p:${b.id}`, p, { xx: true }); // renueva su caducidad
-      if (p && b.taken) {
-        const once = `t:${b.id}:${taken.day}`;
-        if (await store.set(once, '1', { ttl: 3 * DAY, nx: true })) {
-          try {
-            await push(p.push, { title: `${o.name} ya se tomó la pastilla`, body: 'Registrada con foto. Hoy ya no hay pendientes.' });
-          } catch {
-            await store.del(once); // que se reintente en la próxima
-          }
-        }
+      if (p && b.deny != null) {
+        const wrong = (p.takes ?? []).find((t) => t.at === b.deny);
+        if (wrong) await store.del(`t:${b.id}:${wrong.day}`);
       }
-      return { partner: p ? p.name : null };
+      if (p && b.taken) await notifyTaken(b.id, taken.day, p.push, { title: `${o.name} ya se tomó la pastilla`, body: 'Registrada con foto. Hoy ya no hay pendientes.' });
+      return { partner: p ? p.name : null, takes: valid(next, p) };
     },
 
     /** La pareja consulta cómo va el día. */
@@ -113,7 +127,20 @@ export function createHandler({ store, push }) {
       if (!o) throw new Fail(404, 'sin-conexion');
       const token = pushToken(b.push);
       if (token && token !== p.push) await write(`p:${b.id}`, { ...p, push: token }, { xx: true });
-      return { owner: view(o) };
+      return { owner: view(o, p) };
+    },
+
+    /** La pareja registra la toma con su propia foto, revisada en su teléfono. */
+    async take(b) {
+      const p = await auth('p', b);
+      const o = await read(`o:${b.id}`);
+      if (!o) throw new Fail(404, 'sin-conexion');
+      const t = take(b.taken);
+      if (!o.schedule.days.includes(t.day)) throw new Fail(400, 'dia');
+      const next = { ...p, takes: [...(p.takes ?? []).filter((x) => x.day !== t.day), t].slice(-30) };
+      await write(`p:${b.id}`, next, { xx: true });
+      await notifyTaken(b.id, t.day, o.push, { title: `${p.name} registró tu pastilla`, body: 'Si no fue así, abre la app y corrígelo.' });
+      return { owner: view(o, next) };
     },
 
     /** Cualquiera de los dos corta la conexión y se borra todo. No avisa al otro. */

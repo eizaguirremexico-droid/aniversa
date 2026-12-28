@@ -44,6 +44,7 @@ export function Join({ onBack, onLink }: { onBack: () => void; onLink: (l: Link)
           <Field testID="join-code" label="Código" value={code} onChange={setCode} code />
           <Field testID="join-name" label="Tu nombre" value={name} onChange={setName} />
           <Fact icon="notifications">Te aviso a la hora de su pastilla y cuando la registre.</Fact>
+          <Fact icon="camera">Tú también puedes registrarla con una foto del blíster.</Fact>
           {!!err && <Txt v="small" c={color.accent}>{err}</Txt>}
         </Rise>
       </ScrollView>
@@ -64,7 +65,7 @@ export const partnerMood = (o: OwnerView, now: Date): MoodName => {
   return now.getTime() < dueAt(o, day) ? 'wait' : 'due';
 };
 
-export function PartnerHome({ link, now, notifOk, stale, onLeave }: { link: Extract<Link, { role: 'partner' }>; now: Date; notifOk: boolean; stale: boolean; onLeave: () => Promise<void> }) {
+export function PartnerHome({ link, now, notifOk, stale, onPhoto, onLeave }: { link: Extract<Link, { role: 'partner' }>; now: Date; notifOk: boolean; stale: boolean; onPhoto: () => void; onLeave: () => Promise<void> }) {
   const insets = useSafeAreaInsets();
   const [busy, setBusy] = useState(false);
   const o = link.owner;
@@ -75,9 +76,9 @@ export function PartnerHome({ link, now, notifOk, stale, onLeave }: { link: Extr
   const nextLabel = !next ? 'el próximo blíster' : next === addDays(day, 1) ? 'mañana' : `el ${fmtDay(next)}`;
   const lateMin = Math.floor((now.getTime() - due) / 60000);
   const head = {
-    wait: { over: `La pastilla de ${o.name}`, big: clock(due), sub: 'Te aviso a esa hora y cuando la registre.' },
-    due: { over: `${o.name} no la ha registrado`, big: clock(due), sub: lateMin < 1 ? 'Le toca justo ahora.' : `Le tocaba hace ${fmtDur(lateMin)}. Un mensaje tuyo ayuda.` },
-    done: { over: `${o.name} ya la tomó`, big: o.taken ? clock(o.taken.at) : '', sub: `Hoy ya no hay pendientes. Sigue ${nextLabel}.` },
+    wait: { over: `La pastilla de ${o.name}`, big: clock(due), sub: 'Te aviso a esa hora. Cualquiera de los dos puede tomar la foto.' },
+    due: { over: `${o.name} no la ha registrado`, big: clock(due), sub: lateMin < 1 ? 'Le toca justo ahora.' : `Le tocaba hace ${fmtDur(lateMin)}. Recuérdaselo o toma tú la foto.` },
+    done: { over: o.taken?.by === 'partner' ? 'La registraste tú' : `${o.name} ya la tomó`, big: o.taken ? clock(o.taken.at) : '', sub: `Hoy ya no hay pendientes. Sigue ${nextLabel}.` },
     rest: { over: `${o.name} está en descanso`, big: 'Hoy no', sub: `No le toca pastilla. Vuelve ${nextLabel}.` },
   }[m];
 
@@ -101,6 +102,7 @@ export function PartnerHome({ link, now, notifOk, stale, onLeave }: { link: Extr
         {stale && <Note title="Sin conexión">Esto es lo último que supe. Se actualiza solo cuando vuelva el internet.</Note>}
         {!notifOk && <Note title="Me tienes silenciada">Activa los avisos en los ajustes del teléfono.</Note>}
         {pairDemo && <Note title="Demostración">Hace de segundo teléfono. Los avisos solo llegan en la app instalada.</Note>}
+        {(m === 'wait' || m === 'due') && <Rise delay={200} from={30}><Button testID="partner-cta" label="Tomar foto del blíster" onPress={onPhoto} /></Rise>}
         {busy ? <Busy /> : <Quiet testID="partner-leave" label="Dejar de acompañar" onPress={out} />}
       </ScrollView>
     </View>

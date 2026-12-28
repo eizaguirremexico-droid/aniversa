@@ -7,6 +7,7 @@ import {
 } from '../pack';
 import { slots } from '../plan';
 import { Mascot } from '../Mascot';
+import { Quiet } from '../PairPanel';
 import { color, space, type MoodName } from '../theme';
 import { Button, Press, Txt, ui, Rise } from '../ui';
 
@@ -26,9 +27,9 @@ export const moodOf = (s: Settings, records: Records, today: string, now: Date):
   return now.getHours() * 60 + now.getMinutes() >= s.hour * 60 + s.minute ? 'due' : 'wait';
 };
 
-type P = { settings: Settings; records: Records; today: string; now: Date; notifOk: boolean; onPhoto: () => void; onDay: (day: string) => void };
+type P = { settings: Settings; records: Records; today: string; now: Date; notifOk: boolean; onPhoto: () => void; onDay: (day: string) => void; onDeny: () => void };
 
-export function Home({ settings: s, records, today, now, notifOk, onPhoto, onDay }: P) {
+export function Home({ settings: s, records, today, now, notifOk, onPhoto, onDay, onDeny }: P) {
   const top = useSafeAreaInsets().top;
   const name = moodOf(s, records, today, now);
   const rec = records[today];
@@ -57,7 +58,7 @@ export function Home({ settings: s, records, today, now, notifOk, onPhoto, onDay
     due: lateNow < 15
       ? { over: 'Ya es hora', big: one(time), sub: `Toca: ${what.toLowerCase()}. Mándame la foto del blíster y te dejo en paz.` }
       : { over: 'Vas tarde', big: dur(lateNow), sub: `Van ${nags} avisos y voy a seguir. Solo la foto me calla.` },
-    done: { over: 'Tomada', big: one(rec ? fmtTime(new Date(rec.at).getHours(), new Date(rec.at).getMinutes()) : ''), sub: `${late <= ON_TIME ? 'Justo a tiempo' : `${fmtDur(late)} tarde, pero cuenta`}. Me callo hasta ${nextLabel} a las ${time}.` },
+    done: { over: rec?.by ? `La registró ${rec.by}` : 'Tomada', big: one(rec ? fmtTime(new Date(rec.at).getHours(), new Date(rec.at).getMinutes()) : ''), sub: `${late <= ON_TIME ? 'Justo a tiempo' : `${fmtDur(late)} tarde, pero cuenta`}. Me callo hasta ${nextLabel} a las ${time}.` },
     rest: { over: 'Descanso', big: one(`${restDay}`, `de ${CYCLE - PACKS[s.pack].active}`), sub: `Hoy no hay pastilla. Blíster nuevo ${nextLabel}.` },
   }[name];
 
@@ -128,7 +129,12 @@ export function Home({ settings: s, records, today, now, notifOk, onPhoto, onDay
   );
   const cta = (
       <Rise delay={220} from={30}>
-      {name === 'rest' ? null : rec ? (
+      {name === 'rest' ? null : rec?.by ? (
+        <View style={{ gap: space.sm }}>
+          <Button label="Tomar mi propia foto" tone="ghost" onPress={onPhoto} />
+          <Quiet testID="deny" label="No la he tomado" onPress={onDeny} />
+        </View>
+      ) : rec ? (
         <View style={[ui.row, { gap: space.sm }]}>
           <Button label="Ver la foto" tone="ghost" onPress={() => onDay(today)} style={{ flex: 1, alignSelf: 'auto' }} />
           <Button label="Repetir" tone="ghost" onPress={onPhoto} style={{ flex: 1, alignSelf: 'auto' }} />

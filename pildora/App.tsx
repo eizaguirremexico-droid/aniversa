@@ -5,7 +5,7 @@ import { Alert, Animated, AppState, Image, StyleSheet, View } from 'react-native
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cancelAll, ensurePermission, onNotice, pushToken, reschedule, schedulePartner } from './src/notify';
 import { ON_TIME, PACKS, type Records, type Settings, addDays, cycleDay, dayKey, delayMin, fmtDay, fmtDur, fmtLong, fmtTime, kindOf, nextPillDay } from './src/pack';
-import { type Link, fetchOwner, isGone, syncOwner } from './src/pair';
+import { type Link, dueAt, fetchOwner, isGone, ownerCell, ownerDay, pairMessage, syncOwner, takeFor } from './src/pair';
 import { Calendar } from './src/screens/Calendar';
 import { Capture } from './src/screens/Capture';
 import { Home, moodOf, streakOf } from './src/screens/Home';
@@ -56,8 +56,17 @@ function Main() {
     const l = linkRef.current;
     if (!l) return;
     try {
-      const next = l.role === 'owner' ? await syncOwner(l, s, r, await pushToken()) : await fetchOwner(l, await pushToken());
+      const push = await pushToken();
+      const got = l.role === 'owner' ? await syncOwner(l, s, r, push) : null;
+      const next = got ? got.link : await fetchOwner(l as Extract<Link, { role: 'partner' }>, push);
       if (linkRef.current?.id !== l.id) return; // se desconectó mientras tanto
+      if (got && got.records !== r) {
+        // La registró la pareja: cuenta igual y se apagan los avisos de hoy.
+        const all = { ...got.records, ...live.current.records };
+        setRecords(all);
+        await saveRecords(all);
+        await reschedule(s, all);
+      }
       await setLink(next);
       setStale(false);
       if (next.role === 'partner') await schedulePartner(next.owner);
@@ -82,26 +91,27 @@ function Main() {
   }, [syncPair]);
 
   useEffect(() => {
-    loadAll().then(({ settings: s, records: r, link: l }) => {
+    // Lo guardado manda: pudo cambiar en segundo plano mientras la app dormía.
+    const boot = () => loadAll().then(({ settings: s, records: r, link: l }) => {
       linkRef.current = l;
       setLinkState(l);
       setSettings(s);
       setRecords(r);
       sync(s, r);
     });
+    boot();
     // Al volver a la app: refrescar la hora y reprogramar los avisos.
     const sub = AppState.addEventListener('change', (st) => {
       if (st !== 'active') return;
       setNow(new Date());
-      const { settings: s, records: r } = live.current;
-      if (s) sync(s, r);
+      boot();
     });
     const refresh = () => { const { settings: s, records: r } = live.current; if (s) syncPair(s, r); };
     const tick = setInterval(() => {
       setNow(new Date());
       // Con la app abierta: la pareja ve el cambio pronto y quien invita ve quién entró.
       const l = linkRef.current;
-      if (AppState.currentState === 'active' && l && (l.role === 'partner' || !l.partner)) refresh();
+      if (AppState.currentState === 'active' && l && (l.role === 'partner' || !l.partner || !live.current.records[dayKey(new Date())])) refresh();
     }, 20000);
     const off = onNotice(() => { if (linkRef.current) refresh(); });
     return () => {
@@ -122,7 +132,7 @@ function Main() {
     try {
       const key = dayKey(new Date());
       const file = keepPhoto(uri, key);
-      if (records[key]) dropPhoto(records[key].file);
+      if (records[key]?.file) dropPhoto(records[key].file);
       const next = { ...records, [key]: { file, at: Date.now(), due: settings.hour * 60 + settings.minute, verified } };
       setRecords(next);
       setNow(new Date());
@@ -135,6 +145,22 @@ function Main() {
     }
   };
 
+  /** La pareja se equivocó: hoy vuelve a estar pendiente y los avisos regresan. */
+  const denyTaken = async () => {
+    const l = linkRef.current;
+    const wrong = records[today];
+    if (!settings || !wrong?.by) return;
+    const { [today]: _, ...rest } = records;
+    try {
+      if (l?.role === 'owner') await setLink((await syncOwner(l, settings, rest, null, wrong.at)).link);
+    } catch (e) {
+      if (!isGone(e)) return Alert.alert('No se pudo corregir', pairMessage(e));
+    }
+    setRecords(rest);
+    await saveRecords(rest);
+    await reschedule(settings, rest);
+  };
+
   // La marca de la pestaña activa se desliza con rebote.
   useEffect(() => {
     Animated.spring(slide, { toValue: TABS.findIndex((x) => x.key === tab), useNativeDriver: nativeDriver, speed: 14, bounciness: 9 }).start();
@@ -142,10 +168,33 @@ function Main() {
 
   if (!settings) return <View style={{ flex: 1, backgroundColor: color.paper }} />;
   if (link?.role === 'partner') {
+    const o = link.owner;
+    const day = ownerDay(o, now);
+    const following = o.days.find((d) => d > day);
+    const due = new Date(dueAt(o, following ?? day));
     return (
       <>
         <StatusBar style="dark" />
-        <PartnerHome link={link} now={now} notifOk={notifOk} stale={stale} onLeave={async () => { await setLink(null); await cancelAll(); }} />
+        <PartnerHome link={link} now={now} notifOk={notifOk} stale={stale} onPhoto={() => setCamera(true)} onLeave={async () => { await setLink(null); await cancelAll(); }} />
+        <Capture
+          visible={camera}
+          title={`Pastilla ${ownerCell(o, day) + 1} de ${o.name}`}
+          cell={ownerCell(o, day)}
+          rows={o.rows}
+          told={o.name}
+          nextLabel={`${!following || following === addDays(day, 1) ? 'mañana' : `el ${fmtDay(following)}`} a las ${fmtTime(due.getHours(), due.getMinutes())}`}
+          onClose={() => setCamera(false)}
+          onSave={async (_, verified) => {
+            try {
+              const l = await takeFor(link, verified);
+              await setLink(l);
+              if (l.role === 'partner') schedulePartner(l.owner);
+            } catch (e) {
+              Alert.alert('No se pudo registrar', pairMessage(e));
+              throw e;
+            }
+          }}
+        />
       </>
     );
   }
@@ -169,7 +218,7 @@ function Main() {
       <Backdrop tint={mood[tab === 'hoy' ? moodOf(s, records, today, now) : 'wait'].bg} />
       <StatusBar style="dark" />
       <Rise key={tab} from={14} style={{ flex: 1 }}>
-      {tab === 'hoy' && <Home settings={s} records={records} today={today} now={now} notifOk={notifOk} onPhoto={() => setCamera(true)} onDay={setDetail} />}
+      {tab === 'hoy' && <Home settings={s} records={records} today={today} now={now} notifOk={notifOk} onPhoto={() => setCamera(true)} onDay={setDetail} onDeny={denyTaken} />}
       {tab === 'calendario' && <Calendar settings={s} records={records} today={today} onDay={setDetail} />}
       {tab === 'ajustes' && <SettingsScreen settings={s} today={today} notifOk={notifOk} onSave={updateSettings} link={link} onLink={setLink} />}
       </Rise>
@@ -193,7 +242,7 @@ function Main() {
       <Capture
         visible={camera}
         title={`${kindOf(s, today) === 'placebo' ? 'Placebo' : 'Pastilla'} ${cycleDay(s, today) + 1}`}
-        ghostUri={yesterday ? photoUri(yesterday.file) : undefined}
+        ghostUri={yesterday?.file ? photoUri(yesterday.file) : undefined}
         cell={cycleDay(s, today)}
         rows={Math.ceil((PACKS[s.pack].active + PACKS[s.pack].placebo) / 7)}
         streakAfter={streakOf(s, records, today) + (records[today] ? 0 : 1)}
@@ -205,7 +254,7 @@ function Main() {
       <Sheet visible={!!rec} title={detail ? fmtLong(detail) : ''} onClose={() => setDetail(null)} action="Cerrar">
         {rec && detail && (
           <View style={{ gap: space.md }}>
-            <Image source={{ uri: photoUri(rec.file) }} style={st.photo} />
+            {rec.file ? <Image source={{ uri: photoUri(rec.file) }} style={st.photo} /> : <Txt v="body" c={color.muted}>La registró {rec.by}. Su foto se quedó en su teléfono y no se guarda.</Txt>}
             <View style={[ui.row, { gap: space.sm, flexWrap: 'wrap' }]}>
               <Chip icon="time" label={fmtTime(new Date(rec.at).getHours(), new Date(rec.at).getMinutes())} />
               <Chip icon={late <= ON_TIME ? 'checkmark-circle' : 'alert-circle'} label={late <= ON_TIME ? 'A tiempo' : `${fmtDur(late)} tarde`} bg={late <= ON_TIME ? '#DDF5E5' : '#FFE3DC'} fg={late <= ON_TIME ? mood.done.deep : mood.due.deep} />

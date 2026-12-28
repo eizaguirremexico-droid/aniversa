@@ -19,12 +19,15 @@ export function redisStore(url, token) {
   };
 }
 
-export async function expoPush(token, { title, body }) {
+export async function expoPush(token, { title, body, wake }) {
   if (!token) return;
+  const msgs = [{ to: token, title, body, sound: 'default', priority: 'high', channelId: 'pareja' }];
+  // Aviso invisible: despierta la app para que apague sus recordatorios de hoy.
+  if (wake) msgs.push({ to: token, data: { pareja: 'sync' }, _contentAvailable: true, priority: 'high' });
   const r = await fetch('https://exp.host/--/api/v2/push/send', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ to: token, title, body, sound: 'default', priority: 'high', channelId: 'pareja' }),
+    body: JSON.stringify(msgs),
   });
   if (!r.ok) throw new Error(`expo ${r.status}`);
 }

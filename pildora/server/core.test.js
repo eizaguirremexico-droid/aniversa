@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createHandler, memoryStore } from './core.js';
 
-const schedule = { minute: 1260, tz: 360, days: ['2027-01-01', '2027-01-02'] };
+const schedule = { minute: 1260, tz: 360, days: ['2027-01-01', '2027-01-02'], start: '2026-12-20', rows: 4 };
 const P = 'ExponentPushToken[pareja]';
 const O = 'ExponentPushToken[ella]';
 
@@ -28,7 +28,7 @@ test('conecta, avisa una sola vez por día y la pareja ve el estado', async () =
   assert.equal(r.partner, 'Luis');
   assert.deepEqual(sent, [[O, 'Luis ya está contigo'], [P, 'Ana ya se tomó la pastilla']]);
   const [, st] = await h({ op: 'state', id: b.id, token: b.token });
-  assert.deepEqual(st.owner, { name: 'Ana', ...schedule, taken });
+  assert.deepEqual(st.owner, { name: 'Ana', ...schedule, taken: { ...taken, verified: false, by: 'owner' } });
 });
 
 test('el código sirve una vez y uno inventado no entra', async () => {
@@ -73,6 +73,32 @@ test('si el aviso falla, se reintenta en la siguiente sincronización', async ()
   ctl.fail = true; assert.equal((await h(q))[0], 200);
   ctl.fail = false; await h(q);
   assert.equal(sent.at(-1)[1], 'Ana ya se tomó la pastilla');
+});
+
+test('la pareja registra: ella recibe el aviso una vez y la toma', async () => {
+  const { h, sent } = setup();
+  const { a, b } = await pair(h);
+  const q = { op: 'take', id: b.id, token: b.token, taken: { day: '2027-01-01', at: 5, verified: true } };
+  const [s, r] = await h(q);
+  assert.equal(s, 200);
+  assert.equal(r.owner.taken.by, 'partner');
+  await h(q);
+  assert.deepEqual(sent.slice(1), [[O, 'Luis registró tu pastilla']]);
+  const [, y] = await h({ op: 'sync', id: a.id, token: a.token, schedule });
+  assert.deepEqual(y.takes, [{ day: '2027-01-01', at: 5, verified: true }]);
+  assert.equal((await h({ ...q, taken: { day: '2027-05-05', at: 5 } }))[0], 400);
+});
+
+test('ella corrige una toma equivocada y se puede volver a registrar', async () => {
+  const { h, sent } = setup();
+  const { a, b } = await pair(h);
+  const q = (at) => ({ op: 'take', id: b.id, token: b.token, taken: { day: '2027-01-01', at } });
+  await h(q(5));
+  const [, y] = await h({ op: 'sync', id: a.id, token: a.token, schedule, deny: 5 });
+  assert.deepEqual(y.takes, []);
+  assert.equal((await h({ op: 'state', id: b.id, token: b.token }))[1].owner.taken, null);
+  await h(q(9));
+  assert.equal(sent.filter(([, t]) => t === 'Luis registró tu pastilla').length, 2);
 });
 
 test('rechaza datos raros', async () => {

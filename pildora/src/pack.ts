@@ -27,7 +27,12 @@ export type Settings = {
 };
 
 /** `due`: minuto del día en que tocaba. `verified`: la app vio el hueco de hoy en la foto. */
-export type DoseRecord = { file: string; at: number; due?: number; verified?: boolean };
+export type DoseRecord = {
+  /** Falta si la registró la pareja: su foto se queda en su teléfono. */
+  file?: string;
+  /** Nombre de la pareja, si la registró ella. */
+  by?: string;
+  at: number; due?: number; verified?: boolean };
 export type Records = Record<string, DoseRecord>;
 
 const pad = (n: number) => String(n).padStart(2, '0');
