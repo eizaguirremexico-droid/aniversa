@@ -1,18 +1,25 @@
 // Muestra los avisos aunque la app esté cerrada y deja abrirla sin internet.
-const CACHE = 'app-v1';
+const CACHE = 'app-v2';
 
 self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+self.addEventListener('activate', (e) => e.waitUntil((async () => {
+  const old = (await caches.keys()).filter((k) => k !== CACHE);
+  await Promise.all(old.map((k) => caches.delete(k)));
+  await self.clients.claim();
+  // Un teléfono con la versión anterior abierta no sabe actualizarse solo: se recarga desde aquí.
+  // `navigate` no se espera: la página nueva aguarda a que esto termine.
+  if (old.length) for (const c of await self.clients.matchAll({ type: 'window' })) c.navigate(c.url).catch(() => {});
+})()));
 
 // Primero la red; sin ella, lo último que se vio.
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
-  if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname === '/api') return;
+  if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname === '/api' || e.request.cache === 'no-store') return;
   const page = e.request.mode === 'navigate';
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     try {
-      const r = await fetch(e.request);
+      const r = await (page ? fetch(url.href, { cache: 'no-store' }) : fetch(e.request)); // la página, siempre fresca
       if (r.ok) await cache.put(page ? '/' : e.request, r.clone());
       return r;
     } catch (err) {

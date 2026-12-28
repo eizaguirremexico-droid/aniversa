@@ -53,6 +53,26 @@ if (webApp && 'serviceWorker' in g.navigator) {
   g.navigator.storage?.persist?.().catch(() => {});
 }
 
+const buildOf = (html: string): string => html.match(/\/_expo\/static\/js\/web\/[\w-]+-([0-9a-f]{8,})\.js/)?.[1] ?? '';
+const build = webApp ? buildOf([...g.document.scripts].map((x: any) => x.src).join(' ')) : '';
+/** Para saber de un vistazo si un teléfono está al día. */
+export const version = build.slice(0, 5);
+
+/** Recarga si el servidor ya tiene otra versión. Un intento por versión cada 10 minutos, para no quedar en un ciclo. */
+export const update = async (idle: () => boolean) => {
+  if (!build) return;
+  try {
+    const html = await (await fetch('/', { cache: 'no-store' })).text();
+    const now = buildOf(html);
+    const [tried, at] = (g.sessionStorage.getItem('version') ?? '').split(':');
+    if (!now || now === build || (tried === now && Date.now() - +at < 600000)) return;
+    // Recién publicada puede tardar en llegar completa: sin su código, la pantalla quedaría en blanco.
+    if (!(await fetch(html.match(/\/_expo\/static\/js\/web\/[\w.-]+\.js/)![0])).ok || !idle()) return;
+    g.sessionStorage.setItem('version', `${now}:${Date.now()}`);
+    g.location.reload();
+  } catch {}
+};
+
 const permission = (): string => g.Notification?.permission ?? 'denied';
 export const canNotify = () => permission() === 'granted';
 export const blocked = () => permission() === 'denied';

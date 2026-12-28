@@ -9,7 +9,7 @@ import { pushToken } from '../notify';
 import { addDays, fmtDay, fmtDur, fmtTime } from '../pack';
 import { type Link, type OwnerView, dueAt, join, leave, ownerDay, ownerPack, pairDemo, pairMessage } from '../pair';
 import { Busy, Fact, Field, Quiet, useTest } from '../PairPanel';
-import { askNotify, webApp } from '../web';
+import { askNotify, version, webApp } from '../web';
 import { color, maxWidth, mood, radius, space, type MoodName } from '../theme';
 import { Backdrop, Button, IconBtn, Press, Rise, Txt, haptic, notice, ui } from '../ui';
 
@@ -127,6 +127,7 @@ export function PartnerHome({ link, now, notifOk, onNotif, stale, onGuide, onPho
           <Quiet testID="partner-leave" label="Dejar de acompañar" onPress={out} />
         </View>
       )}
+      {!!version && <Txt v="small" c={color.muted} center>Versión {version}</Txt>}
     </>
   );
 

@@ -7,7 +7,7 @@ import { PACKS, type Settings, cycleDay, fmtTime } from '../pack';
 import { type Link, pairEnabled } from '../pair';
 import { InstallSteps } from '../Guide';
 import { PairPanel, useTest } from '../PairPanel';
-import { webApp } from '../web';
+import { version, webApp } from '../web';
 import { color, space } from '../theme';
 import { Press, Sheet, Txt, ui } from '../ui';
 
@@ -59,6 +59,7 @@ export function SettingsScreen({ settings: s, today, notifOk, onNotif, onTest, o
       <Txt v="small" c={color.muted} center style={{ paddingHorizontal: space.lg }}>
         Esta app solo es un recordatorio y no sustituye la orientación médica. Si olvidas una pastilla, sigue el instructivo de tu anticonceptivo o consulta a tu médico.
       </Txt>
+      {!!version && <Txt v="small" c={color.muted} center>Versión {version}</Txt>}
 
       <Sheet visible={!!open} title={open ? TITLES[open] : ''} onClose={() => setOpen(null)} action={open === 'pair' || open === 'add' ? 'Cerrar' : 'Listo'}>
         {open === 'time' && <TimeEditor {...ed} />}

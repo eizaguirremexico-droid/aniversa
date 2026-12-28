@@ -3,7 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, AppState, Image, Linking, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { askNotify, blocked, inBrowser, webApp } from './src/web';
+import { askNotify, blocked, inBrowser, update, webApp } from './src/web';
 import { cancelAll, ensurePermission, onNotice, pushToken, reschedule, schedulePartner, testNotification } from './src/notify';
 import { ON_TIME, PACKS, type Records, type Settings, addDays, cycleDay, dayKey, delayMin, fmtDay, fmtDur, fmtLong, fmtTime, kindOf, nextPillDay } from './src/pack';
 import { type Link, dueAt, fetchOwner, isGone, newOwner, ownerCell, ownerDay, pairDemo, pairMessage, syncOwner, takeFor, testPush } from './src/pair';
@@ -68,6 +68,9 @@ function Main() {
   const [guide, setGuide] = useState(false);
   const [joining, setJoining] = useState(false);
   staleRef.current = stale;
+  // Actualizar recarga la página: nunca a media foto ni mientras escribe un código o su configuración.
+  const idle = useRef(false);
+  idle.current = !camera && !joining && !guide && (link?.role === 'partner' || (!!settings?.configured && tab !== 'ajustes'));
 
   const setLink = useCallback(async (l: Link | null) => {
     linkRef.current = l;
@@ -137,7 +140,10 @@ function Main() {
       if (st !== 'active') return;
       setNow(new Date());
       boot();
+      update(() => idle.current);
     });
+    const fresh = setInterval(() => { if (AppState.currentState === 'active') update(() => idle.current); }, 300000);
+    const first = setTimeout(() => update(() => idle.current), 3000);
     const refresh = () => { const { settings: s, records: r } = live.current; if (s) syncPair(s, r); };
     const tick = setInterval(() => {
       setNow(new Date());
@@ -151,6 +157,8 @@ function Main() {
       linkRef.current = null; // descarta respuestas que lleguen tarde
       sub.remove();
       clearInterval(tick);
+      clearInterval(fresh);
+      clearTimeout(first);
     };
   }, [sync, syncPair]);
 
