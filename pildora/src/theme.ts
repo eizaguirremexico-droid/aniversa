@@ -1,10 +1,12 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // Sistema de diseño
 //
-// Sigue el lenguaje de las apps actuales de Apple: fondo gris agrupado,
-// tarjetas blancas sin borde, la tipografía del sistema, un solo color de
-// acción y sombras suaves solo en lo que flota. El color de estado tiñe el
-// encabezado; Pili pone la personalidad.
+// Dirección de arte: un solo material. Todo lo que se dibuja (pastillas,
+// blíster y Pili) es esmalte suave iluminado desde arriba a la izquierda, sin
+// contornos, con una sola sombra blanda. La interfaz alrededor es la de iOS:
+// fondo gris agrupado, tarjetas blancas, tipografía del sistema.
+// Color: blanco, grises y un solo azul. Verde, naranja y rojo solo dicen
+// estado (a tiempo, tarde, falta); nunca decoran.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const color = {

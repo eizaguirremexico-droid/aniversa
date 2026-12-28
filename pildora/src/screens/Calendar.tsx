@@ -60,7 +60,7 @@ export function Calendar({ settings: s, records, today, onDay }: { settings: Set
                     <Txt v="chip" c="#fff">{num}</Txt>
                   </Press>
                 ) : (
-                  <View style={[k.dot, missed && { backgroundColor: mood.due.soft }, d === today && { borderWidth: 2.5, borderColor: color.ink }, kind === 'rest' && tracked && { backgroundColor: mood.rest.soft }]}>
+                  <View style={[k.dot, missed && { backgroundColor: mood.due.soft }, d === today && { borderWidth: 2.5, borderColor: color.primary }, kind === 'rest' && tracked && { backgroundColor: mood.rest.soft }]}>
                     {missed ? <Ionicons name="close" size={16} color={mood.due.deep} /> : <Txt v="chip" c={past && !tracked ? color.faint : d === today ? color.ink : color.muted}>{num}</Txt>}
                   </View>
                 )}

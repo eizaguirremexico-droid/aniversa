@@ -22,8 +22,8 @@ export function TimeEditor({ value: v, onChange }: P) {
       <View style={[ui.row, { gap: space.sm }]}>
         {PRESETS.map((p) => (
           <Press key={p.label} onPress={() => onChange({ hour: p.hour, minute: 0 })} style={[e.tile, on(p.hour) && e.tileOn]}>
-            <Ionicons name={p.icon} size={24} color={on(p.hour) ? '#FFC93C' : color.ink} />
-            <Txt v="title" c={on(p.hour) ? color.paper : color.ink}>{p.label}</Txt>
+            <Ionicons name={p.icon} size={24} color={on(p.hour) ? '#FFFFFF' : color.ink} />
+            <Txt v="title" c={on(p.hour) ? '#FFFFFF' : color.ink}>{p.label}</Txt>
           </Press>
         ))}
       </View>
@@ -124,7 +124,7 @@ export function IntervalEditor({ value: v, onChange }: P) {
 
 const e = StyleSheet.create({
   tile: { flex: 1, backgroundColor: color.card, borderRadius: radius.md, paddingVertical: space.lg, alignItems: 'center', gap: 6 },
-  tileOn: { backgroundColor: color.ink },
+  tileOn: { backgroundColor: color.primary },
   dial: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: space.lg, gap: space.sm },
   col: { alignItems: 'center', gap: 2 },
   num: { minWidth: 104, textAlign: 'center', fontVariant: ['tabular-nums'] },

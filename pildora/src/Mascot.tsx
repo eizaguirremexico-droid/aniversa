@@ -1,89 +1,53 @@
-// Pili: la cápsula que avisa. Su cara y su postura cambian con el estado del día.
+// Pili: la cápsula que avisa. Está hecha del mismo material que las pastillas
+// del blíster (volumen suave, luz desde arriba a la izquierda, sin contornos);
+// solo cambian su cara y su postura con el estado del día.
 import { useEffect, useRef } from 'react';
 import { Animated, Easing, View, type StyleProp, type ViewStyle } from 'react-native';
 import type { ReactNode } from 'react';
-import Svg, { Circle, ClipPath, Defs, Ellipse, G, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, ClipPath, Defs, Ellipse, G, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { color, shadow, type MoodName } from './theme';
 import { nativeDriver, useReducedMotion } from './ui';
 
 const INK = color.ink;
-const line = { stroke: INK, strokeWidth: 5, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' };
+const line = { stroke: INK, strokeWidth: 6, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' };
 
 function Face({ mood }: { mood: MoodName }) {
   if (mood === 'due') {
     return (
       <G>
-        <Path d="M68 58 L92 68" {...line} />
-        <Path d="M132 58 L108 68" {...line} />
-        <Circle cx={82} cy={82} r={11} fill="#fff" stroke={INK} strokeWidth={5} />
-        <Circle cx={118} cy={82} r={11} fill="#fff" stroke={INK} strokeWidth={5} />
-        <Circle cx={82} cy={83} r={4} fill={INK} />
-        <Circle cx={118} cy={83} r={4} fill={INK} />
-        <Ellipse cx={100} cy={112} rx={15} ry={13} fill={INK} />
-        <Ellipse cx={100} cy={118} rx={8} ry={5} fill="#FF7A7A" />
+        <Path d="M68 60 L90 68" {...line} />
+        <Path d="M132 60 L110 68" {...line} />
+        <Circle cx={82} cy={84} r={7} fill={INK} />
+        <Circle cx={118} cy={84} r={7} fill={INK} />
+        <Ellipse cx={100} cy={108} rx={9} ry={8} fill={INK} />
       </G>
     );
   }
   if (mood === 'done') {
     return (
       <G>
-        <Path d="M70 84 Q82 68 94 84" {...line} />
-        <Path d="M106 84 Q118 68 130 84" {...line} />
-        <Path d="M80 100 Q100 128 120 100 Z" fill={INK} stroke={INK} strokeWidth={5} strokeLinejoin="round" />
-        <Ellipse cx={66} cy={100} rx={8} ry={5} fill="#FF9E8A" />
-        <Ellipse cx={134} cy={100} rx={8} ry={5} fill="#FF9E8A" />
+        <Path d="M72 86 Q82 74 92 86" {...line} />
+        <Path d="M108 86 Q118 74 128 86" {...line} />
+        <Path d="M86 100 Q100 116 114 100" {...line} />
       </G>
     );
   }
   if (mood === 'rest') {
     return (
       <G>
-        <Path d="M70 80 Q82 92 94 80" {...line} />
-        <Path d="M106 80 Q118 92 130 80" {...line} />
-        <Ellipse cx={100} cy={108} rx={6} ry={7} fill={INK} />
+        <Path d="M72 82 Q82 90 92 82" {...line} />
+        <Path d="M108 82 Q118 90 128 82" {...line} />
+        <Path d="M94 104 L106 104" {...line} />
       </G>
     );
   }
   return (
     <G>
-      <Ellipse cx={82} cy={80} rx={7} ry={9} fill={INK} />
-      <Ellipse cx={118} cy={80} rx={7} ry={9} fill={INK} />
-      <Circle cx={84.5} cy={76.5} r={2.6} fill="#fff" />
-      <Circle cx={120.5} cy={76.5} r={2.6} fill="#fff" />
-      <Path d="M86 102 Q100 114 114 102" {...line} />
+      <Ellipse cx={82} cy={82} rx={6.5} ry={8} fill={INK} />
+      <Ellipse cx={118} cy={82} rx={6.5} ry={8} fill={INK} />
+      <Path d="M90 102 Q100 110 110 102" {...line} />
     </G>
   );
-}
-
-function Arms({ mood }: { mood: MoodName }) {
-  if (mood === 'due') return <><Path d="M52 120 L22 84" {...line} /><Path d="M148 120 L178 84" {...line} /></>;
-  if (mood === 'done') return <><Path d="M52 116 Q26 104 24 74" {...line} /><Path d="M148 116 Q174 104 176 74" {...line} /></>;
-  if (mood === 'rest') return <><Path d="M52 128 Q40 146 50 160" {...line} /><Path d="M148 128 Q160 146 150 160" {...line} /></>;
-  return <><Path d="M52 126 Q32 138 30 158" {...line} /><Path d="M148 122 Q170 116 176 96" {...line} /></>;
-}
-
-function Extras({ mood }: { mood: MoodName }) {
-  if (mood === 'due') {
-    return (
-      <G>
-        <Path d="M14 56 L4 46" {...line} /><Path d="M8 76 L-4 76" {...line} />
-        <Path d="M186 56 L196 46" {...line} /><Path d="M192 76 L204 76" {...line} />
-      </G>
-    );
-  }
-  if (mood === 'done') {
-    const star = (x: number, y: number, s: number) => <Path d={`M${x} ${y - s} L${x + s * 0.3} ${y - s * 0.3} L${x + s} ${y} L${x + s * 0.3} ${y + s * 0.3} L${x} ${y + s} L${x - s * 0.3} ${y + s * 0.3} L${x - s} ${y} L${x - s * 0.3} ${y - s * 0.3} Z`} fill="#FFC93C" stroke={INK} strokeWidth={3} strokeLinejoin="round" />;
-    return <G>{star(20, 40, 12)}{star(184, 36, 9)}{star(190, 130, 7)}</G>;
-  }
-  if (mood === 'rest') {
-    return (
-      <G>
-        <Path d="M150 34 L168 34 L150 52 L168 52" {...line} strokeWidth={5} />
-        <Path d="M174 8 L186 8 L174 20 L186 20" {...line} strokeWidth={4} />
-      </G>
-    );
-  }
-  return null;
 }
 
 /** `size` es el ancho; el alto es 1.1 veces. */
@@ -105,30 +69,41 @@ export function Mascot({ mood, size = 140, still }: { mood: MoodName; size?: num
     return () => loop.stop();
   }, [mood, still, calm, a]);
 
-  // Tarde: tiembla. Tomada: brinca. En espera y descanso: respira.
   const transform = mood === 'due'
     ? [{ rotate: a.interpolate({ inputRange: [0, 1], outputRange: ['-4deg', '4deg'] }) }]
     : mood === 'done'
       ? [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [0, -10] }) }]
       : [{ scaleY: a.interpolate({ inputRange: [0, 1], outputRange: [1, 1.03] }) }];
+  const tilt = mood === 'rest' ? 'rotate(8 100 110)' : undefined;
 
   return (
     <Animated.View style={{ width: size, height: size * 1.1, transform }}>
-      <Svg width="100%" height="100%" viewBox="-6 0 212 220">
-        <Defs><ClipPath id="body"><Rect x={52} y={22} width={96} height={166} rx={48} /></ClipPath></Defs>
-        <Ellipse cx={100} cy={212} rx={46} ry={6} fill="rgba(0,0,0,0.14)" />
-        <Path d="M84 184 L84 204 L72 204" {...line} />
-        <Path d="M116 184 L116 204 L128 204" {...line} />
-        <Arms mood={mood} />
-        <G clipPath="url(#body)">
-          <Rect x={52} y={22} width={96} height={166} fill="#FFFDF8" />
-          <Rect x={52} y={132} width={96} height={60} fill={mood === 'rest' ? '#5856D6' : '#FF9500'} />
-          <Path d="M66 70 Q66 40 92 34" stroke="#fff" strokeWidth={7} strokeLinecap="round" fill="none" opacity={0.9} />
+      <Svg width="100%" height="100%" viewBox="0 0 200 220">
+        <Defs>
+          <ClipPath id="body"><Rect x={50} y={14} width={100} height={176} rx={50} /></ClipPath>
+          <RadialGradient id="mTop" cx="36%" cy="22%" r="90%">
+            <Stop offset="0" stopColor="#FFFFFF" /><Stop offset="0.55" stopColor="#FAFAFC" /><Stop offset="1" stopColor="#CDD2DB" />
+          </RadialGradient>
+          <RadialGradient id="mBot" cx="36%" cy="10%" r="100%">
+            <Stop offset="0" stopColor="#6FB8FF" /><Stop offset="0.55" stopColor="#007AFF" /><Stop offset="1" stopColor="#0058BF" />
+          </RadialGradient>
+          <RadialGradient id="mShade" cx="50%" cy="50%" r="50%">
+            <Stop offset="0.3" stopColor="#000" stopOpacity="0.2" /><Stop offset="1" stopColor="#000" stopOpacity="0" />
+          </RadialGradient>
+        </Defs>
+        <Ellipse cx={100} cy={204} rx={58} ry={12} fill="url(#mShade)" />
+        <G transform={tilt}>
+          <G clipPath="url(#body)">
+            <Rect x={50} y={14} width={100} height={176} fill="url(#mTop)" />
+            <Rect x={50} y={128} width={100} height={62} fill="url(#mBot)" />
+            <Rect x={50} y={126} width={100} height={3} fill="#000" opacity={0.1} />
+          </G>
+          <Ellipse cx={76} cy={42} rx={15} ry={8} fill="#FFFFFF" opacity={0.95} transform="rotate(-32 76 42)" />
+          <Face mood={mood} />
         </G>
-        <Path d="M52 132 L148 132" {...line} />
-        <Rect x={52} y={22} width={96} height={166} rx={48} {...line} />
-        <Face mood={mood} />
-        <Extras mood={mood} />
+        {mood === 'done' && [[30, 46, 9], [172, 38, 7], [178, 120, 5]].map(([x, y, s]) => (
+          <Path key={`${x}`} d={`M${x} ${y - s} Q${x} ${y} ${x + s} ${y} Q${x} ${y} ${x} ${y + s} Q${x} ${y} ${x - s} ${y} Q${x} ${y} ${x} ${y - s} Z`} fill="#FFCC00" />
+        ))}
       </Svg>
     </Animated.View>
   );

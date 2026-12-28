@@ -132,7 +132,7 @@ export function Home({ settings: s, records, today, now, notifOk, onPhoto, onDay
             <View style={ui.between}>
               <Txt v="title">Esta semana</Txt>
               <View style={[ui.row, { gap: 4 }]}>
-                <Ionicons name="flame" size={15} color={streak ? '#FF9500' : color.faint} />
+                <Ionicons name="flame" size={15} color={streak ? color.primary : color.faint} />
                 <Txt v="chip" c={color.muted}>{streak === 1 ? '1 día seguido' : `${streak} días seguidos`}</Txt>
               </View>
             </View>

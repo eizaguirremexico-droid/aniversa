@@ -46,4 +46,4 @@ los que faltaban hoy y se reprograman para el siguiente día de toma
 
 ## Diseño
 
-Sigue el lenguaje de las apps actuales de Apple (Salud, Fitness): fondo gris agrupado, tarjetas blancas sin borde, tipografía del sistema, un solo azul de acción, barra de pestañas flotante y sombras suaves solo en lo que flota. El blíster (`src/Blister.tsx`) se dibuja en SVG con degradados para dar volumen a las pastillas. Pili (`src/Mascot.tsx`) pone la personalidad: una cápsula con una expresión por estado del día. Los tokens están en `src/theme.ts`.
+Dirección de arte: un solo material. Las pastillas, el blíster (`src/Blister.tsx`) y Pili (`src/Mascot.tsx`) se dibujan en SVG como esmalte suave iluminado desde arriba a la izquierda, sin contornos y con una sola sombra blanda. La interfaz alrededor sigue a iOS: fondo gris agrupado, tarjetas blancas, tipografía del sistema y barra de pestañas flotante. Color: blanco, grises y un solo azul; verde, naranja y rojo solo indican estado. Los tokens están en `src/theme.ts`.
