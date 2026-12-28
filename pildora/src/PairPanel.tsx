@@ -66,7 +66,7 @@ export function PairPanel({ settings, link, onLink, bare }: { settings: Settings
         <View style={{ gap: space.md }}>
           <Fact icon="notifications">Le llega un recordatorio a la hora de tu pastilla y otro aviso cuando la registras.</Fact>
           <Fact icon="camera">También puede tomar la foto del blíster por ti.</Fact>
-          <Fact icon="lock-closed">Ve la hora y qué número te toca, no tus fotos. Puedes dejar de compartir cuando quieras.</Fact>
+          <Fact icon="lock-closed">Ve la hora, tu blíster y qué días la tomaste, no tus fotos. Puedes dejar de compartir cuando quieras.</Fact>
         </View>
         <Field testID="pair-name" label="Tu nombre" value={name} onChange={setName} />
         {problem}
@@ -81,7 +81,7 @@ export function PairPanel({ settings, link, onLink, bare }: { settings: Settings
         <View style={{ gap: space.xs }}>
           <Txt v="over" c={color.muted}>Contigo</Txt>
           <Txt v="display">{own.partner}</Txt>
-          <Txt v="body" c={color.muted}>Recibe el recordatorio y puede registrar tu pastilla con una foto.</Txt>
+          <Txt v="body" c={color.muted}>Recibe el recordatorio, ve tu blíster y puede registrar tu pastilla con una foto. Tus fotos no las ve.</Txt>
         </View>
         {problem}
         {busy ? <Busy /> : <Quiet testID="pair-cut" label="Dejar de compartir" onPress={cut} />}

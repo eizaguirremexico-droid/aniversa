@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Blister } from '../Blister';
+import { Blister, PackFoot } from '../Blister';
 import {
   CYCLE, ON_TIME, PACKS, type Records, type Settings, addDays, cycleDay, delayMin, diffDays, fmtDay, fmtDur, fmtLong, fmtTime, kindOf, nextPillDay,
 } from '../pack';
@@ -63,9 +63,8 @@ export function Home({ settings: s, records, today, now, notifOk, onNotif, offli
     rest: { over: 'Descanso', big: one(`${restDay}`, `de ${CYCLE - PACKS[s.pack].active}`), sub: `Hoy no hay pastilla. Blíster nuevo ${nextLabel}.` },
   }[name];
 
-  const wide = useWindowDimensions().width >= 700;
-  const left = total - cycleDay(s, today) - (rec ? 1 : 0);
-  const hasPlacebo = PACKS[s.pack].placebo > 0;
+  const { width } = useWindowDimensions();
+  const wide = width >= 700;
 
   const topbar = (
       <Rise style={ui.between}>
@@ -84,7 +83,7 @@ export function Home({ settings: s, records, today, now, notifOk, onNotif, offli
               </Txt>
             ))}
           </Rise>
-          <View style={{ marginBottom: 10, marginRight: 4 }}><Mascot mood={name} size={104} /></View>
+          <View style={{ marginBottom: 10, marginRight: 4 }}><Mascot mood={name} size={width < 350 ? 72 : 104} /></View>
         </View>
         <Txt v="body" c={color.muted} style={{ marginTop: space.md, maxWidth: 320 }}>{head.sub}</Txt>
       </Rise>
@@ -93,17 +92,7 @@ export function Home({ settings: s, records, today, now, notifOk, onNotif, offli
       <Rise delay={130}>
       <Blister
         settings={s} records={records} today={today} onToday={onPhoto} onDay={onDay}
-        footer={(
-          <View style={[ui.between, { marginTop: space.lg, paddingHorizontal: space.sm }]}>
-            <Txt v="small" c={color.muted}>{name === 'rest' ? `Blíster nuevo ${nextLabel}` : left === 1 ? 'Queda 1' : `Quedan ${left}`}</Txt>
-            {hasPlacebo && (
-              <View style={[ui.row, { gap: 6 }]}>
-                <View style={h.key} />
-                <Txt v="small" c={color.muted}>Placebo</Txt>
-              </View>
-            )}
-          </View>
-        )}
+        footer={<PackFoot settings={s} records={records} today={today} />}
       />
       </Rise>
   );
@@ -188,6 +177,5 @@ type Big = [string, string?][];
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1).toLowerCase();
 
 const h = StyleSheet.create({
-  key: { width: 14, height: 14, borderRadius: 7, backgroundColor: color.placebo },
   note: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: color.card, borderRadius: 22, padding: space.lg },
 });

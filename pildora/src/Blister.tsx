@@ -1,9 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
-import { type Records, type Settings, addDays, cycleStart, diffDays, dow, kindOf } from './pack';
-import { color } from './theme';
-import { Press, Txt, nativeDriver, useReducedMotion } from './ui';
+import { PACKS, type Records, type Settings, addDays, cycleDay, cycleStart, diffDays, dow, fmtDay, kindOf, nextPillDay } from './pack';
+import { color, space } from './theme';
+import { Press, Txt, nativeDriver, ui, useReducedMotion } from './ui';
 
 const D = 34; // diámetro de cada pastilla
 const NOW = 40; // la de hoy es más grande
@@ -87,7 +87,7 @@ export function Blister({ settings: s, records, today, onToday, onDay, footer }:
             else if (kind === 'placebo') dot = <View style={[b.dot, b.placebo]} />;
             else dot = <View style={[b.dot, b.empty]} />;
 
-            const tap = isToday && pending ? onToday : rec ? () => onDay?.(d) : undefined;
+            const tap = isToday && pending ? onToday : rec && onDay ? () => onDay(d) : undefined;
             return (
               <Animated.View key={i} style={[b.cell, pop(n)]}>
                 {tap ? <Press testID={isToday && pending ? 'pill-today' : undefined} onPress={tap} style={b.hit}>{dot}</Press> : <View style={b.hit}>{dot}</View>}
@@ -97,6 +97,24 @@ export function Blister({ settings: s, records, today, onToday, onDay, footer }:
         </View>
       ))}
       {footer}
+    </View>
+  );
+}
+
+/** Cuántas quedan y qué significa el verde. Igual para quien la toma y para su pareja. */
+export function PackFoot({ settings: s, records, today }: { settings: Settings; records: Records; today: string }) {
+  const { active, placebo } = PACKS[s.pack];
+  const left = active + placebo - cycleDay(s, today) - (records[today] ? 1 : 0);
+  const next = nextPillDay(s, today);
+  return (
+    <View style={[ui.between, { marginTop: space.lg, paddingHorizontal: space.sm }]}>
+      <Txt v="small" c={color.muted}>{kindOf(s, today) === 'rest' ? `Blíster nuevo ${next === addDays(today, 1) ? 'mañana' : `el ${fmtDay(next)}`}` : left === 1 ? 'Queda 1' : `Quedan ${left}`}</Txt>
+      {placebo > 0 && (
+        <View style={[ui.row, { gap: 6 }]}>
+          <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: color.placebo }} />
+          <Txt v="small" c={color.muted}>Placebo</Txt>
+        </View>
+      )}
     </View>
   );
 }

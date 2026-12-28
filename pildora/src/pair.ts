@@ -1,9 +1,9 @@
 // Conexión con la pareja. Cualquiera de los dos puede registrar la toma. Del
-// teléfono solo salen: nombres, hora, qué días toca, la posición en el blíster
-// y quién registró. Las fotos nunca se mandan.
+// teléfono solo salen: nombres, hora, tipo de blíster, qué días toca, cuáles ya
+// se tomaron y quién registró. Las fotos nunca se mandan.
 import { createHandler, memoryStore } from '../server/core';
 import { Platform } from 'react-native';
-import { PACKS, type Records, type Settings, addDays, cycleStart, dayKey, diffDays, kindOf } from './pack';
+import { PACKS, type PackType, type Records, type Settings, addDays, cycleStart, dayKey, diffDays, kindOf } from './pack';
 
 const URL = process.env.EXPO_PUBLIC_PAREJA_URL ?? '';
 /** Sin servidor configurado, la función no aparece en la app. */
@@ -12,9 +12,11 @@ export const pairEnabled = !!URL;
 export const pairDemo = URL === 'demo';
 
 export type Taken = { day: string; at: number; verified: boolean };
-export type OwnerView = { name: string; minute: number; tz: number; days: string[]; start: string; rows: number; taken: (Taken & { by: 'owner' | 'partner' }) | null };
+export type OwnerView = { name: string; minute: number; tz: number; days: string[]; start: string; rows: number; taken: (Taken & { by: 'owner' | 'partner' }) | null;
+  /** Para dibujar su blíster. Faltan si quien la toma no ha abierto la versión nueva. */
+  pack?: PackType; since?: string; done?: string[] };
 export type Link =
-  | { role: 'owner'; id: string; token: string; name: string; /** Nulo mientras no invite a nadie (versión web). */ code: string | null; expires: number; partner: string | null }
+  | { role: 'owner'; id: string; token: string; name: string; /** Nulo mientras no invite a nadie (versión web). */ code: string | null; expires: number; partner: string | null; /** Ya sabe que su pareja ve el blíster completo. */ told?: boolean }
   | { role: 'partner'; id: string; token: string; owner: OwnerView };
 
 export class PairError extends Error {}
@@ -67,13 +69,17 @@ export const newOwner = (): Link => {
 };
 export const testPush = (l: Link): Promise<{ other: { name: string; sent: boolean } | null }> => call('test', { role: l.role, id: l.id, token: l.token });
 
-const schedule = (s: Settings) => {
+const schedule = (s: Settings, records?: Records) => {
   const today = dayKey(new Date());
   return {
     minute: s.hour * 60 + s.minute,
     tz: new Date().getTimezoneOffset(),
     ...(webApp ? { interval: s.configured ? s.intervalMin : 0 } : {}),
     start: cycleStart(s, today),
+    pack: s.pack,
+    since: s.since,
+    // Solo el blíster actual, sin fotos ni horas.
+    ...(records ? { done: Array.from({ length: diffDays(cycleStart(s, today), today) + 1 }, (_, i) => addDays(cycleStart(s, today), i)).filter((d) => records[d]) } : {}),
     rows: Math.ceil((PACKS[s.pack].active + PACKS[s.pack].placebo) / 7),
     days: Array.from({ length: 60 }, (_, i) => addDays(today, i)).filter((d) => kindOf(s, d) !== 'rest'),
   };
@@ -83,10 +89,10 @@ export async function invite(name: string, s: Settings, push: string | null, lin
   if (webApp) {
     const l = link?.role === 'owner' ? link : (newOwner() as Owner);
     await enroll(l, s, push);
-    return { ...l, name: name.trim(), ...(await call('invite', { id: l.id, token: l.token, name })) };
+    return { ...l, told: true, name: name.trim(), ...(await call('invite', { id: l.id, token: l.token, name })) };
   }
   const r = await call('create', { name, push, schedule: schedule(s) });
-  return { role: 'owner', name: name.trim(), partner: null, ...r };
+  return { role: 'owner', name: name.trim(), partner: null, told: true, ...r };
 }
 
 /** `own`: registro que se deja al pasar de principal a acompañante. */
@@ -115,7 +121,7 @@ async function enroll(l: Owner, s: Settings, push: string | null) {
 export async function syncOwner(l: Owner, s: Settings, records: Records, push: string | null, deny?: number): Promise<{ link: Link; records: Records }> {
   const day = dayKey(new Date());
   const rec = records[day];
-  const send = () => call('sync', { id: l.id, token: l.token, push, schedule: schedule(s), deny, taken: rec && !rec.by ? { day, at: rec.at, verified: !!rec.verified } : null });
+  const send = () => call('sync', { id: l.id, token: l.token, push, schedule: schedule(s, records), deny, taken: rec && !rec.by ? { day, at: rec.at, verified: !!rec.verified } : null });
   const { partner, code, takes } = await send().catch(async (e) => {
     if (!webApp || !isGone(e)) throw e;
     await enroll(l, s, push);
@@ -155,6 +161,15 @@ export async function leave(l: Link): Promise<Link | null> {
   }
   return webApp && l.role === 'owner' ? { ...l, name: '', code: null, expires: 0, partner: null } : null;
 }
+
+/** Su blíster, en la misma forma que usa quien la toma, para dibujarlo igual. */
+export const ownerPack = (o: OwnerView): { settings: Settings; records: Records } | null => {
+  if (!o.pack || !o.since || !o.done) return null;
+  return {
+    settings: { configured: true, hour: Math.floor(o.minute / 60), minute: o.minute % 60, intervalMin: 5, pack: o.pack, packStart: o.start, since: o.since },
+    records: Object.fromEntries(o.done.map((d) => [d, { at: 0 }])),
+  };
+};
 
 /** Día de hoy y hora de la pastilla según el teléfono de quien la toma. */
 export const ownerDay = (o: OwnerView, now: Date) => new Date(now.getTime() - o.tz * 60000).toISOString().slice(0, 10);

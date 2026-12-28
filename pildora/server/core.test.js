@@ -216,6 +216,24 @@ test('web: las pruebas de uno no bloquean las del otro', async () => {
   assert.equal((await h({ op: 'test', role: 'partner', id: b.id, token: b.token }))[0], 200);
 });
 
+test('la pareja ve el blíster completo, con lo que registró cada quien', async () => {
+  const { h } = setup();
+  const { a, b } = await pair(h);
+  const strip = { ...schedule, pack: '21+7', since: '2026-12-25' };
+  const own = (x) => h({ op: 'sync', id: a.id, token: a.token, ...x });
+  const seen = async () => (await h({ op: 'state', id: b.id, token: b.token }))[1].owner;
+  assert.equal((await seen()).done, undefined); // app de ella sin actualizar
+  await own({ schedule: { ...strip, done: ['2026-12-30', '2026-12-31'] } });
+  await h({ op: 'take', id: b.id, token: b.token, taken: { day: '2027-01-01', at: 7 } });
+  assert.deepEqual((await seen()).done, ['2026-12-30', '2026-12-31', '2027-01-01']);
+  await own({ schedule: strip }); // sin la lista, no se pierde
+  assert.equal((await seen()).done.length, 3);
+  await own({ schedule: strip, deny: 7 });
+  assert.deepEqual((await seen()).done, ['2026-12-30', '2026-12-31']);
+  assert.equal((await own({ schedule: { ...strip, pack: 'x' } }))[0], 400);
+  assert.equal((await own({ schedule: { ...strip, done: ['x'] } }))[0], 400);
+});
+
 test('web: pasar de principal a acompañante apaga sus recordatorios', async () => {
   const { h, at } = clock();
   const ANA = { id: 'd'.repeat(32), token: 'e'.repeat(64) };

@@ -1,12 +1,13 @@
 // El teléfono de la pareja: entrar con el código y ver cómo va el día.
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Blister, PackFoot } from '../Blister';
 import { InstallCard } from '../Guide';
 import { Mascot } from '../Mascot';
 import { pushToken } from '../notify';
 import { addDays, fmtDay, fmtDur, fmtTime } from '../pack';
-import { type Link, type OwnerView, dueAt, join, leave, ownerDay, pairDemo, pairMessage } from '../pair';
+import { type Link, type OwnerView, dueAt, join, leave, ownerDay, ownerPack, pairDemo, pairMessage } from '../pair';
 import { Busy, Fact, Field, Quiet, useTest } from '../PairPanel';
 import { askNotify, webApp } from '../web';
 import { color, maxWidth, mood, radius, space, type MoodName } from '../theme';
@@ -84,7 +85,7 @@ export function PartnerHome({ link, now, notifOk, onNotif, stale, onGuide, onPho
     wait: { over: `La pastilla de ${o.name}`, big: clock(due), sub: 'Te aviso a esa hora. Cualquiera de los dos puede tomar la foto.' },
     due: { over: `${o.name} no la ha registrado`, big: clock(due), sub: lateMin < 1 ? 'Le toca justo ahora.' : `Le tocaba hace ${fmtDur(lateMin)}. Recuérdaselo o toma tú la foto.` },
     done: { over: o.taken?.by === 'partner' ? 'La registraste tú' : `${o.name} ya la tomó`, big: o.taken ? clock(o.taken.at) : '', sub: `Hoy ya no hay pendientes. Sigue ${nextLabel}.` },
-    rest: { over: `${o.name} está en descanso`, big: 'Hoy no', sub: `No le toca pastilla. Vuelve ${nextLabel}.` },
+    rest: { over: `${o.name} está en descanso`, big: 'Libre', sub: `Hoy no le toca pastilla. Vuelve ${nextLabel}.` },
   }[m];
 
   const out = async () => {
@@ -92,29 +93,53 @@ export function PartnerHome({ link, now, notifOk, onNotif, stale, onGuide, onPho
     try { await leave(link); await onLeave(); } catch (e) { notice('No se pudo salir', pairMessage(e)); setBusy(false); }
   };
 
+  const { width } = useWindowDimensions();
+  const wide = width >= 700;
+  const own = ownerPack(o);
+  const hero = (
+    <Rise key={head.over + head.big} from={24}>
+      <Txt v="over">{head.over}</Txt>
+      <View style={[ui.between, { alignItems: 'flex-end', marginTop: space.sm }]}>
+        <Txt v="mega" lines={1} style={{ flex: 1 }}>{head.big}</Txt>
+        <View style={{ marginBottom: 10, marginRight: 4 }}><Mascot mood={m} size={width < 350 ? 72 : 104} /></View>
+      </View>
+      <Txt v="body" c={color.muted} style={{ marginTop: space.md, maxWidth: 320 }}>{head.sub}</Txt>
+    </Rise>
+  );
+  // El mismo blíster que ve quien la toma.
+  const pack = own ? (
+    <Rise delay={130}><Blister {...own} today={day} onToday={onPhoto} footer={<PackFoot {...own} today={day} />} /></Rise>
+  ) : <Note title={`Falta el blíster de ${o.name}`}>Aparece aquí cuando abra su app una vez.</Note>;
+  const notes = (
+    <>
+      {stale && <Note title="Sin conexión">Esto es lo último que supe. Se actualiza solo cuando vuelva el internet.</Note>}
+      {!notifOk && <Press testID="notif-on" onPress={onNotif}><Note title="Me tienes silenciada">Toca aquí para activar los avisos.</Note></Press>}
+      {pairDemo && <Note title="Demostración">Hace de segundo teléfono. Los avisos solo llegan en la app instalada.</Note>}
+    </>
+  );
+  const actions = (
+    <>
+      {(m === 'wait' || m === 'due') && <Rise delay={200} from={30}><Button testID="partner-cta" label="Tomar foto del blíster" onPress={onPhoto} /></Rise>}
+      <InstallCard onPress={onGuide} />
+      {busy ? <Busy /> : (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' }}>
+          <Quiet testID="partner-test" label={sent || 'Probar avisos'} onPress={tryPush} />
+          <Quiet testID="partner-leave" label="Dejar de acompañar" onPress={out} />
+        </View>
+      )}
+    </>
+  );
+
   return (
     <View style={{ flex: 1 }}>
       <Backdrop tint={mood[m].bg} />
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[ui.page, { flexGrow: 1, paddingTop: insets.top + space.xxxl, paddingBottom: insets.bottom + space.md }]}>
-        <View style={{ flex: 1, justifyContent: 'center', gap: space.xxxl }}>
-          <Rise key={`m${m}`} from={34} style={{ alignItems: 'flex-start' }}><Mascot mood={m} size={150} /></Rise>
-          <Rise key={head.over + head.big} delay={80} from={24}>
-            <Txt v="over">{head.over}</Txt>
-            <Txt v="mega" lines={1} style={{ marginTop: space.sm }}>{head.big}</Txt>
-            <Txt v="body" c={color.muted} style={{ marginTop: space.md, maxWidth: 320 }}>{head.sub}</Txt>
-          </Rise>
-        </View>
-        {stale && <Note title="Sin conexión">Esto es lo último que supe. Se actualiza solo cuando vuelva el internet.</Note>}
-        {!notifOk && <Press testID="notif-on" onPress={onNotif}><Note title="Me tienes silenciada">Toca aquí para activar los avisos.</Note></Press>}
-        {pairDemo && <Note title="Demostración">Hace de segundo teléfono. Los avisos solo llegan en la app instalada.</Note>}
-        {(m === 'wait' || m === 'due') && <Rise delay={200} from={30}><Button testID="partner-cta" label="Tomar foto del blíster" onPress={onPhoto} /></Rise>}
-        <InstallCard onPress={onGuide} />
-        {busy ? <Busy /> : (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' }}>
-            <Quiet testID="partner-test" label={sent || 'Probar avisos'} onPress={tryPush} />
-            <Quiet testID="partner-leave" label="Dejar de acompañar" onPress={out} />
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[ui.page, { flexGrow: 1, paddingTop: insets.top + space.xxl, paddingBottom: insets.bottom + space.md }, wide && { maxWidth: 1040 }]}>
+        {wide ? (
+          <View style={{ flex: 1, flexDirection: 'row', gap: space.xxxl, alignItems: 'center' }}>
+            <View style={{ flex: 1, gap: space.xl }}>{hero}{actions}</View>
+            <View style={{ flex: 1, gap: space.lg }}>{pack}{notes}</View>
           </View>
-        )}
+        ) : <>{hero}{pack}{notes}<View style={{ flex: 1 }} />{actions}</>}
       </ScrollView>
     </View>
   );

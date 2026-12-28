@@ -2,8 +2,8 @@
 // versión web, manda cada recordatorio (un navegador no puede programarlos solo).
 //
 // Cualquiera de los dos puede registrar la toma. Guarda lo mínimo: los nombres,
-// la hora, qué días toca, la posición en el blíster y quién registró. Nunca
-// recibe fotos ni la marca de la pastilla. Es lógica pura: el
+// la hora, el tipo de blíster, qué días toca, cuáles del blíster actual ya se
+// tomaron y quién registró. Nunca recibe fotos ni la marca de la pastilla. Es lógica pura: el
 // almacén (`store`) y el envío de avisos (`push`) se inyectan, y así corre igual en
 // producción, en las pruebas y en la demostración del navegador.
 //
@@ -45,10 +45,18 @@ const int = (v, min, max) => {
   if (!Number.isInteger(v) || v < min || v > max) throw new Fail(400, 'datos');
   return v;
 };
-const schedule = (v) => {
+const PACKS = ['21+7', '24+4', '28', '21'];
+/** `old`: lo guardado, para no perder los días tomados si esta vez no vienen. */
+const schedule = (v, old) => {
   if (!v || !Array.isArray(v.days) || v.days.length > 60 || !v.days.every((d) => DATE.test(d))) throw new Fail(400, 'datos');
   if (!DATE.test(v.start)) throw new Fail(400, 'datos');
-  return { minute: int(v.minute, 0, 1439), tz: int(v.tz, -900, 900), days: v.days, start: v.start, rows: int(v.rows, 1, 4), ...(v.interval === undefined ? {} : { interval: int(v.interval, 0, 240) }) };
+  let strip = {};
+  if (v.pack !== undefined) {
+    const done = v.done ?? old?.done ?? [];
+    if (!PACKS.includes(v.pack) || !DATE.test(v.since) || !Array.isArray(done) || done.length > 28 || !done.every((d) => DATE.test(d))) throw new Fail(400, 'datos');
+    strip = { pack: v.pack, since: v.since, done };
+  }
+  return { ...strip, minute: int(v.minute, 0, 1439), tz: int(v.tz, -900, 900), days: v.days, start: v.start, rows: int(v.rows, 1, 4), ...(v.interval === undefined ? {} : { interval: int(v.interval, 0, 240) }) };
 };
 const take = (v) => {
   if (!DATE.test(v?.day)) throw new Fail(400, 'datos');
@@ -94,7 +102,10 @@ export function createHandler({ store, push, wake = () => {} }) {
   const view = (o, p) => {
     const mine = valid(o, p).at(-1);
     const taken = mine && !(o.taken && o.taken.day >= mine.day) ? { ...mine, by: 'partner' } : o.taken ? { ...o.taken, by: 'owner' } : null;
-    return { name: o.name, ...o.schedule, taken };
+    // El blíster de la pareja: lo que registró cualquiera de los dos.
+    const s = o.schedule;
+    const done = s.pack && [...new Set([...s.done, ...valid(o, p).map((t) => t.day), ...(o.taken ? [o.taken.day] : [])])].sort();
+    return { name: o.name, ...s, ...(done ? { done } : {}), taken };
   };
 
   /** Avisa al otro una sola vez por día, lo registre quien lo registre. Si falla, se reintenta. */
@@ -169,7 +180,7 @@ export function createHandler({ store, push, wake = () => {} }) {
       let taken = o.taken;
       if (b.taken) taken = take(b.taken);
       const denied = b.deny == null ? (o.denied ?? []) : [...(o.denied ?? []), int(b.deny, 0, Number.MAX_SAFE_INTEGER)].slice(-10);
-      const next = { ...o, denied, push: pushToken(b.push) ?? o.push, schedule: schedule(b.schedule), taken };
+      const next = { ...o, denied, push: pushToken(b.push) ?? o.push, schedule: schedule(b.schedule, o.schedule), taken };
       await write(`o:${b.id}`, next, { xx: true }); // si ya se cortó, no la revive
       const p = await read(`p:${b.id}`);
       if (p) await write(`p:${b.id}`, p, { xx: true }); // renueva su caducidad

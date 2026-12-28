@@ -77,13 +77,20 @@ function Main() {
 
   /** Pone al día la conexión con la pareja, del lado que toque. Sin red, se reintenta sola. */
   const syncPair = useCallback(async (s: Settings, r: Records) => {
-    const l = linkRef.current;
+    let l = linkRef.current;
     if (!l) return;
+    if (l.role === 'owner' && l.partner && !l.told) {
+      // Se conectaron cuando se compartía menos: que lo sepa antes de mandarlo.
+      l = { ...l, told: true };
+      await setLink(l);
+      notice(`${l.partner} ahora ve tu blíster`, 'Verá qué días la tomaste, no tus fotos. Puedes dejar de compartir en Ajustes.');
+    }
+    const id = l.id;
     try {
       const push = await pushToken();
       const got = l.role === 'owner' ? await syncOwner(l, s, r, push) : null;
       const next = got ? got.link : await fetchOwner(l as Extract<Link, { role: 'partner' }>, push);
-      if (linkRef.current?.id !== l.id) return; // se desconectó mientras tanto
+      if (linkRef.current?.id !== id) return; // se desconectó mientras tanto
       if (got && got.records !== r) {
         // La registró la pareja: cuenta igual y se apagan los avisos de hoy.
         const all = { ...got.records, ...live.current.records };
@@ -95,7 +102,7 @@ function Main() {
       setStale(false);
       if (next.role === 'partner') await schedulePartner(next.owner);
     } catch (e) {
-      if (linkRef.current?.id !== l.id) return;
+      if (linkRef.current?.id !== id) return;
       if (!isGone(e)) return setStale(true);
       await setLink(null);
       if (l.role === 'partner') {
