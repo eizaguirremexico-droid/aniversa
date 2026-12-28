@@ -41,7 +41,7 @@ test('el código sirve una vez y uno inventado no entra', async () => {
 test('limita los intentos de adivinar códigos', async () => {
   const { h } = setup();
   let last;
-  for (let i = 0; i < 11; i++) [last] = await h({ op: 'join', code: 'AAAAAA', name: 'x' }, '1.1.1.1');
+  for (let i = 0; i < 31; i++) [last] = await h({ op: 'join', code: 'AAAAAA', name: 'x' }, '1.1.1.1');
   assert.equal(last, 429);
 });
 
@@ -219,6 +219,15 @@ test('web: pasar de principal a acompañante apaga sus recordatorios', async () 
   assert.deepEqual([...at.keys()], [ANA.id]);
   assert.equal((await h({ op: 'create', ...KEY, schedule: web() }))[0], 404); // petición atrasada
   assert.equal((await h({ op: 'join', code: mine.code, name: 'Otro' }))[0], 404);
+});
+
+test('la espera por intentos no se alarga al insistir', async () => {
+  const s = memoryStore();
+  await s.incr('k', 0.2);
+  await new Promise((r) => setTimeout(r, 120));
+  assert.equal(await s.incr('k', 0.2), 2);
+  await new Promise((r) => setTimeout(r, 120));
+  assert.equal(await s.incr('k', 0.2), 1);
 });
 
 test('rechaza datos raros', async () => {

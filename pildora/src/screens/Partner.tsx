@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { InstallCard } from '../Guide';
 import { Mascot } from '../Mascot';
 import { pushToken } from '../notify';
 import { addDays, fmtDay, fmtDur, fmtTime } from '../pack';
@@ -68,7 +69,7 @@ export const partnerMood = (o: OwnerView, now: Date): MoodName => {
   return now.getTime() < dueAt(o, day) ? 'wait' : 'due';
 };
 
-export function PartnerHome({ link, now, notifOk, onNotif, stale, onPhoto, onTest, onLeave }: { link: Extract<Link, { role: 'partner' }>; now: Date; notifOk: boolean; onNotif: () => void; stale: boolean; onPhoto: () => void; onTest: () => Promise<string>; onLeave: () => Promise<void> }) {
+export function PartnerHome({ link, now, notifOk, onNotif, stale, onGuide, onPhoto, onTest, onLeave }: { link: Extract<Link, { role: 'partner' }>; now: Date; notifOk: boolean; onNotif: () => void; stale: boolean; onGuide: () => void; onPhoto: () => void; onTest: () => Promise<string>; onLeave: () => Promise<void> }) {
   const insets = useSafeAreaInsets();
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState('');
@@ -107,6 +108,7 @@ export function PartnerHome({ link, now, notifOk, onNotif, stale, onPhoto, onTes
         {!notifOk && <Press testID="notif-on" onPress={onNotif}><Note title="Me tienes silenciada">Toca aquí para activar los avisos.</Note></Press>}
         {pairDemo && <Note title="Demostración">Hace de segundo teléfono. Los avisos solo llegan en la app instalada.</Note>}
         {(m === 'wait' || m === 'due') && <Rise delay={200} from={30}><Button testID="partner-cta" label="Tomar foto del blíster" onPress={onPhoto} /></Rise>}
+        <InstallCard onPress={onGuide} />
         {busy ? <Busy /> : (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' }}>
             <Quiet testID="partner-test" label={sent || 'Probar avisos'} onPress={async () => { setSent(await onTest()); setTimeout(() => setSent(''), 6000); }} />

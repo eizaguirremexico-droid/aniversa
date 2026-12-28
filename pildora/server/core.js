@@ -114,7 +114,7 @@ export function createHandler({ store, push, wake = () => {} }) {
   const ops = {
     /** Quien toma la pastilla crea la invitación. */
     async create(b, ip) {
-      await limit(`create:${ip}`, 20);
+      await limit(`create:${ip}`, 100); // muchos celulares comparten dirección
       // El navegador elige su llave antes de llamar: si se pierde la respuesta,
       // repetir no deja un registro huérfano mandando avisos.
       const own = b.id !== undefined;
@@ -131,7 +131,7 @@ export function createHandler({ store, push, wake = () => {} }) {
 
     /** Quien ya está registrado (versión web) pide un código para su pareja. */
     async invite(b, ip) {
-      await limit(`create:${ip}`, 20);
+      await limit(`create:${ip}`, 100); // muchos celulares comparten dirección
       const o = await auth('o', b);
       if (o.code) await store.del(`c:${o.code}`);
       return offer(b.id, { ...o, name: name(b.name) });
@@ -139,7 +139,7 @@ export function createHandler({ store, push, wake = () => {} }) {
 
     /** La pareja entra con el código, que se gasta al usarse. */
     async join(b, ip) {
-      await limit(`join:${ip}`, 10);
+      await limit(`join:${ip}`, 30);
       const who = name(b.name);
       const old = b.quit ? await auth('o', b.quit) : null;
       const code = String(b.code ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -302,6 +302,11 @@ export function memoryStore(raw) {
       put(k, v, ttl);
       return true;
     },
-    incr: async (k, ttl) => { const n = Number(get(k) ?? 0) + 1; put(k, String(n), ttl); return n; },
+    incr: async (k, ttl) => {
+      const old = get(k) === null ? null : JSON.parse(io.getItem(`pareja:${k}`));
+      const n = Number(old?.v ?? 0) + 1;
+      put(k, String(n), old ? (old.until - Date.now()) / 1000 : ttl); // la ventana no se alarga
+      return n;
+    },
   };
 }

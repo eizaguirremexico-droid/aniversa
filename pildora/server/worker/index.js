@@ -68,7 +68,12 @@ export class Hub extends DurableObject {
         put(k, v, ttl);
         return true;
       },
-      incr: async (k, ttl) => { const n = Number(get(k) ?? 0) + 1; put(k, String(n), ttl); return n; },
+      incr: async (k, ttl) => {
+        const n = Number(get(k) ?? 0) + 1;
+        if (n === 1) put(k, '1', ttl);
+        else this.sql.exec('UPDATE kv SET v = ? WHERE k = ?', String(n), k); // la ventana no se alarga
+        return n;
+      },
     };
   }
 

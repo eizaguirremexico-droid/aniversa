@@ -6,6 +6,7 @@ import {
   CYCLE, ON_TIME, PACKS, type Records, type Settings, addDays, cycleDay, delayMin, diffDays, fmtDay, fmtDur, fmtLong, fmtTime, kindOf, nextPillDay,
 } from '../pack';
 import { slots } from '../plan';
+import { InstallCard } from '../Guide';
 import { Mascot } from '../Mascot';
 import { Quiet } from '../PairPanel';
 import { color, space, type MoodName } from '../theme';
@@ -27,9 +28,9 @@ export const moodOf = (s: Settings, records: Records, today: string, now: Date):
   return now.getHours() * 60 + now.getMinutes() >= s.hour * 60 + s.minute ? 'due' : 'wait';
 };
 
-type P = { settings: Settings; records: Records; today: string; now: Date; notifOk: boolean; onNotif: () => void; offline: boolean; onPhoto: () => void; onDay: (day: string) => void; onDeny: () => void };
+type P = { settings: Settings; records: Records; today: string; now: Date; notifOk: boolean; onNotif: () => void; offline: boolean; onGuide: () => void; onPhoto: () => void; onDay: (day: string) => void; onDeny: () => void };
 
-export function Home({ settings: s, records, today, now, notifOk, onNotif, offline, onPhoto, onDay, onDeny }: P) {
+export function Home({ settings: s, records, today, now, notifOk, onNotif, offline, onGuide, onPhoto, onDay, onDeny }: P) {
   const top = useSafeAreaInsets().top;
   const name = moodOf(s, records, today, now);
   const rec = records[today];
@@ -153,6 +154,8 @@ export function Home({ settings: s, records, today, now, notifOk, onNotif, offli
       </Rise>
   );
 
+  const add = <InstallCard onPress={onGuide} />;
+
   // Pantalla ancha (teléfono plegable abierto, tableta): dos columnas, el
   // estado y la acción a la izquierda y el blíster a la derecha.
   if (wide) {
@@ -160,7 +163,7 @@ export function Home({ settings: s, records, today, now, notifOk, onNotif, offli
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[ui.page, { maxWidth: 1040, paddingTop: top + space.xl, paddingBottom: space.xxl, flexGrow: 1 }]}>
         {topbar}
         <View style={{ flex: 1, flexDirection: 'row', gap: space.xxxl, alignItems: 'center' }}>
-          <View style={{ flex: 1, gap: space.xl }}>{hero}{cta}</View>
+          <View style={{ flex: 1, gap: space.xl }}>{hero}{cta}{add}</View>
           <View style={{ flex: 1, gap: space.lg }}>{pack}{notes}</View>
         </View>
       </ScrollView>
@@ -175,6 +178,7 @@ export function Home({ settings: s, records, today, now, notifOk, onNotif, offli
       {notes}
       <View style={{ flex: 1, minHeight: space.sm }} />
       {cta}
+      {add}
     </ScrollView>
   );
 }

@@ -40,8 +40,10 @@ const watchers = new Set<() => void>();
 if (webApp) {
   const set = (e: any) => { offer = e; watchers.forEach((f) => f()); };
   g.addEventListener('beforeinstallprompt', (e: any) => { e.preventDefault(); set(e); });
-  g.addEventListener('appinstalled', () => set(null));
+  g.addEventListener('appinstalled', () => { try { g.localStorage.setItem('instalada', '1'); } catch {} set(null); });
 }
+/** Falta agregarla a este teléfono. */
+export const needsInstall = () => { try { return inBrowser && !g.localStorage.getItem('instalada'); } catch { return inBrowser; } };
 export const canInstall = () => !!offer;
 export const installNow = () => { offer?.prompt(); offer = null; watchers.forEach((f) => f()); };
 export const onInstall = (f: () => void) => { watchers.add(f); return () => { watchers.delete(f); }; };

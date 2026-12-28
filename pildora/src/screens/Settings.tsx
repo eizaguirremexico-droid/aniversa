@@ -7,7 +7,7 @@ import { PACKS, type Settings, cycleDay, fmtTime } from '../pack';
 import { type Link, pairEnabled } from '../pair';
 import { InstallSteps } from '../Guide';
 import { PairPanel } from '../PairPanel';
-import { inBrowser } from '../web';
+import { webApp } from '../web';
 import { color, space } from '../theme';
 import { Press, Sheet, Txt, ui } from '../ui';
 
@@ -50,9 +50,9 @@ export function SettingsScreen({ settings: s, today, notifOk, onNotif, onTest, o
         <Row label="Probar avisos" value={sent} sep onPress={async () => { setSent(await onTest()); setTimeout(() => setSent(''), 6000); }} />
       </Group>
 
-      {inBrowser && (
+      {webApp && (
         <Group title="App">
-          <Row label="Agregar a tu teléfono" value="" onPress={() => setOpen('add')} />
+          <Row label="Agregar a tu teléfono" value="Ver cómo" onPress={() => setOpen('add')} />
         </Group>
       )}
 

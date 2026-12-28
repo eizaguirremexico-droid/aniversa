@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Mascot } from './Mascot';
 import { color, maxWidth, radius, space } from './theme';
 import { Backdrop, Button, Press, Rise, Txt, haptic, ui, useReducedMotion, type IconName } from './ui';
-import { canInstall, device, installNow, onInstall, phoneBrowser } from './web';
+import { needsInstall, canInstall, device, installNow, onInstall, phoneBrowser } from './web';
 
 type Os = 'ios' | 'android';
 const STEPS: Record<Os, { icon: IconName; title: string; sub: string }[]> = {
@@ -76,6 +76,23 @@ function Step({ icon, title, sub, on, onPress }: { icon: IconName; title: string
   );
 }
 
+/** Recordatorio fijo para quien se saltó el tutorial. Desaparece al instalarla. */
+export function InstallCard({ onPress }: { onPress: () => void }) {
+  const [show, setShow] = useState(needsInstall());
+  useEffect(() => onInstall(() => setShow(needsInstall())), []);
+  if (!show) return null;
+  return (
+    <Press testID="install-card" onPress={onPress} style={s.note}>
+      <Ionicons name="phone-portrait-outline" size={22} color={color.ink} />
+      <View style={{ flex: 1 }}>
+        <Txt v="title">Agrégame a tu teléfono</Txt>
+        <Txt v="small" c={color.muted}>Mira cómo tenerme como app en tu inicio.</Txt>
+      </View>
+      <Ionicons name="arrow-forward" size={20} color={color.ink} />
+    </Press>
+  );
+}
+
 /** Pantalla completa, para cuando la configuración ya terminó. */
 export function Guide({ partner, onClose }: { partner?: boolean; onClose: () => void }) {
   const insets = useSafeAreaInsets();
@@ -96,6 +113,7 @@ export function Guide({ partner, onClose }: { partner?: boolean; onClose: () => 
 }
 
 const s = StyleSheet.create({
+  note: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: color.card, borderRadius: radius.lg, padding: space.lg },
   tabs: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: radius.pill, backgroundColor: color.card },
   tab: { flex: 1, height: 44, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   card: { backgroundColor: color.card, borderRadius: radius.lg, padding: space.xl, gap: space.xl },

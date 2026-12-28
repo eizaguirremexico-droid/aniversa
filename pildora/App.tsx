@@ -225,7 +225,7 @@ function Main() {
     return (
       <>
         <StatusBar style="dark" />
-        <PartnerHome link={link} now={now} notifOk={notifOk} onNotif={fixNotif} stale={stale} onPhoto={() => setCamera(true)} onTest={sendTest} onLeave={async () => { await setLink(null); await cancelAll(); }} />
+        <PartnerHome link={link} now={now} notifOk={notifOk} onNotif={fixNotif} stale={stale} onGuide={() => setGuide(true)} onPhoto={() => setCamera(true)} onTest={sendTest} onLeave={async () => { await setLink(null); await cancelAll(); }} />
         <Capture
           visible={camera}
           title={`Pastilla ${ownerCell(o, day) + 1} de ${o.name}`}
@@ -285,7 +285,7 @@ function Main() {
       <Backdrop tint={mood[tab === 'hoy' ? moodOf(s, records, today, now) : 'wait'].bg} />
       <StatusBar style="dark" />
       <Rise key={tab} from={14} style={{ flex: 1 }}>
-      {tab === 'hoy' && <Home settings={s} records={records} today={today} now={now} notifOk={notifOk} onNotif={fixNotif} offline={webApp && stale} onPhoto={() => setCamera(true)} onDay={setDetail} onDeny={denyTaken} />}
+      {tab === 'hoy' && <Home settings={s} records={records} today={today} now={now} notifOk={notifOk} onNotif={fixNotif} offline={webApp && stale} onGuide={() => setGuide(true)} onPhoto={() => setCamera(true)} onDay={setDetail} onDeny={denyTaken} />}
       {tab === 'calendario' && <Calendar settings={s} records={records} today={today} onDay={setDetail} />}
       {tab === 'ajustes' && <SettingsScreen settings={s} today={today} notifOk={notifOk} onNotif={fixNotif} onTest={sendTest} onSave={updateSettings} link={link} onLink={setLink} onJoin={() => setJoining(true)} />}
       </Rise>
