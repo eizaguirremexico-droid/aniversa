@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Linking, ScrollView, StyleSheet, View } from 'react-native';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Blister } from '../Blister';
 import {
@@ -7,7 +8,7 @@ import {
 } from '../pack';
 import { slots } from '../plan';
 import { Mascot, Say } from '../Mascot';
-import { color, maxWidth, mood, radius, space, type MoodName } from '../theme';
+import { color, mood, radius, space, type MoodName } from '../theme';
 import { Button, Press, Txt, ui } from '../ui';
 
 export const streakOf = (s: Settings, records: Records, today: string) => {
@@ -67,28 +68,36 @@ export function Home({ settings: s, records, today, now, notifOk, onPhoto, onDay
   const week = [-6, -5, -4, -3, -2, -1, 0].map((o) => addDays(today, o));
 
   return (
-    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: space.xxxl }} style={{ backgroundColor: color.paper }}>
-      <View style={[h.hero, { backgroundColor: m.bg, paddingTop: top + space.md }]}>
-        <View style={h.inner}>
-          <View style={ui.between}>
-            <Txt v="label" c={color.ink}>{cap(fmtLong(today))}</Txt>
-            <View style={h.streak}>
-              <Ionicons name="flame" size={16} color={streak ? '#FF8A1F' : color.faint} />
-              <Txt v="chip">{streak}</Txt>
-            </View>
-          </View>
-          <View style={[ui.row, { alignItems: 'flex-end', marginTop: space.md }]}>
-            <Say style={{ flex: 1, marginBottom: space.xxl }}>
-              <Txt v="h2">{head.big}</Txt>
-              <Txt v="small" c={color.muted} style={{ marginTop: 2, fontSize: 14, lineHeight: 19 }}>{head.sub}</Txt>
-            </Say>
-            <View style={{ marginLeft: space.sm, marginBottom: -6 }}><Mascot mood={name} size={118} /></View>
-          </View>
-        </View>
+    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 120 }} style={{ backgroundColor: color.paper }}>
+      {/* El estado tiñe la parte alta y se funde con el fondo. */}
+      <View style={h.tint} pointerEvents="none">
+        <Svg width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 10 10">
+          <Defs><LinearGradient id="tint" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={m.soft} /><Stop offset="1" stopColor={color.paper} /></LinearGradient></Defs>
+          <Rect x={0} y={0} width={10} height={10} fill="url(#tint)" />
+        </Svg>
       </View>
 
-      <View style={[ui.page, { marginTop: -space.lg }]}>
-        <Blister settings={s} records={records} today={today} accent={name === 'due' ? mood.due.bg : color.ink} onToday={onPhoto} onDay={onDay} />
+      <View style={[ui.page, { paddingTop: top + space.md }]}>
+        <View>
+          <View style={ui.between}>
+            <Txt v="label" c={color.muted}>{cap(fmtLong(today))}</Txt>
+            <View style={h.streak}>
+              <Ionicons name="flame" size={15} color={streak ? '#FF9500' : color.faint} />
+              <Txt v="label">{streak}</Txt>
+            </View>
+          </View>
+          <Txt v="display">Hoy</Txt>
+        </View>
+
+        <View style={[ui.row, { alignItems: 'flex-end' }]}>
+          <Say style={{ flex: 1, marginBottom: space.lg }}>
+            <Txt v="h2" c={name === 'due' ? color.accent : color.ink}>{head.big}</Txt>
+            <Txt v="chip" c={color.muted} style={{ marginTop: 2 }}>{head.sub}</Txt>
+          </Say>
+          <View style={{ marginLeft: space.md }}><Mascot mood={name} size={104} /></View>
+        </View>
+
+        <Blister settings={s} records={records} today={today} accent={name === 'due' ? mood.due.bg : color.primary} onToday={onPhoto} onDay={onDay} />
 
         {name === 'rest' ? null : rec ? (
           <View style={[ui.row, { gap: space.sm }]}>
@@ -96,26 +105,30 @@ export function Home({ settings: s, records, today, now, notifOk, onPhoto, onDay
             <Button label="Repetir" tone="ghost" icon="camera" onPress={onPhoto} style={{ flex: 1, alignSelf: 'auto' }} />
           </View>
         ) : (
-          <Button testID="cta" label="Tomar la foto" icon="camera" onPress={onPhoto} />
+          <Button testID="cta" label="Tomar la foto" icon="camera" onPress={onPhoto} style={name === 'due' ? { backgroundColor: mood.due.bg } : undefined} />
         )}
 
-        {!notifOk && (
-          <Press onPress={() => Linking.openSettings()} style={[ui.card, h.alert]}>
-            <Ionicons name="notifications-off" size={22} color={color.accent} />
-            <View style={{ flex: 1 }}>
-              <Txt v="title">Me tienes silenciada</Txt>
-              <Txt v="small" c={color.muted}>Activa los avisos en los ajustes del teléfono.</Txt>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color={color.faint} />
-          </Press>
-        )}
-        {missedYesterday && (
-          <View style={[ui.card, h.alert]}>
-            <Ionicons name="alert-circle" size={22} color={color.accent} />
-            <View style={{ flex: 1 }}>
-              <Txt v="title">Ayer no vi tu foto</Txt>
-              <Txt v="small" c={color.muted}>Si no la tomaste, revisa el instructivo de tu anticonceptivo.</Txt>
-            </View>
+        {(!notifOk || missedYesterday) && (
+          <View style={ui.list}>
+            {!notifOk && (
+              <Press onPress={() => Linking.openSettings()} style={ui.li}>
+                <Ionicons name="notifications-off" size={22} color={mood.due.bg} />
+                <View style={{ flex: 1 }}>
+                  <Txt v="title">Me tienes silenciada</Txt>
+                  <Txt v="small" c={color.muted}>Activa los avisos en los ajustes del teléfono.</Txt>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={color.faint} />
+              </Press>
+            )}
+            {missedYesterday && (
+              <View style={[ui.li, !notifOk && ui.liSep]}>
+                <Ionicons name="alert-circle" size={22} color={mood.due.bg} />
+                <View style={{ flex: 1 }}>
+                  <Txt v="title">Ayer no vi tu foto</Txt>
+                  <Txt v="small" c={color.muted}>Si no la tomaste, revisa el instructivo de tu anticonceptivo.</Txt>
+                </View>
+              </View>
+            )}
           </View>
         )}
 
@@ -129,12 +142,12 @@ export function Home({ settings: s, records, today, now, notifOk, onPhoto, onDay
               const r = records[d];
               const off = kindOf(s, d) === 'rest' || diffDays(s.since, d) < 0;
               const miss = !r && !off && d !== today;
-              const bg = r ? (delayMin(r, s) <= ON_TIME ? mood.done.bg : '#FFC93C') : miss ? mood.due.soft : color.fill;
+              const bg = r ? (delayMin(r, s) <= ON_TIME ? mood.done.bg : '#FF9500') : miss ? mood.due.soft : color.paper;
               return (
-                <View key={d} style={{ alignItems: 'center', gap: 4 }}>
-                  <Txt v="small" c={d === today ? color.ink : color.faint} style={d === today ? { fontFamily: 'Nunito_800ExtraBold' } : undefined}>{dow(d).slice(0, 2)}</Txt>
-                  <View style={[h.day, { backgroundColor: bg }, d === today && !r && { borderWidth: 2, borderColor: color.ink, borderStyle: 'dashed' }]}>
-                    {r ? <Ionicons name="checkmark" size={18} color={color.ink} /> : miss ? <Ionicons name="close" size={16} color={color.accent} /> : null}
+                <View key={d} style={{ alignItems: 'center', gap: 6 }}>
+                  <Txt v="small" c={d === today ? color.ink : color.faint} style={{ fontSize: 12, fontWeight: d === today ? '700' : '500' }}>{dow(d).slice(0, 1)}</Txt>
+                  <View style={[h.day, { backgroundColor: bg }, d === today && !r && { borderWidth: 2, borderColor: color.primary, backgroundColor: color.card }]}>
+                    {r ? <Ionicons name="checkmark" size={17} color="#fff" /> : miss ? <Ionicons name="close" size={15} color={mood.due.bg} /> : null}
                   </View>
                 </View>
               );
@@ -142,12 +155,12 @@ export function Home({ settings: s, records, today, now, notifOk, onPhoto, onDay
           </View>
         </View>
 
-        <View style={[ui.card, { backgroundColor: color.card, gap: space.sm }]}>
+        <View style={[ui.card, { backgroundColor: color.card, gap: space.md }]}>
           <View style={ui.between}>
             <Txt v="title">{name === 'rest' ? 'Blíster terminado' : `Te quedan ${left}`}</Txt>
             <Txt v="chip" c={left <= 7 && name !== 'rest' ? color.accent : color.muted}>{name === 'rest' ? `nuevo ${nextLabel}` : `hasta el ${fmtDay(packEnd)}`}</Txt>
           </View>
-          <View style={h.track}><View style={[h.fill, { width: `${Math.max(6, (taken / total) * 100)}%` }]} /></View>
+          <View style={h.track}><View style={[h.fill, { width: `${Math.max(4, (taken / total) * 100)}%` }]} /></View>
         </View>
       </View>
     </ScrollView>
@@ -157,11 +170,9 @@ export function Home({ settings: s, records, today, now, notifOk, onPhoto, onDay
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1).toLowerCase();
 
 const h = StyleSheet.create({
-  hero: { paddingBottom: space.xxl },
-  inner: { paddingHorizontal: space.xl, maxWidth, width: '100%', alignSelf: 'center' },
-  streak: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: color.card, borderRadius: radius.pill, paddingVertical: 4, paddingHorizontal: 10, borderWidth: 2, borderColor: color.ink },
-  alert: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: mood.due.soft, borderColor: '#F5C3B0' },
-  day: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
-  track: { height: 16, borderRadius: 8, backgroundColor: color.fill, overflow: 'hidden' },
-  fill: { height: '100%', borderRadius: 8, backgroundColor: color.primary },
+  tint: { position: 'absolute', top: 0, left: 0, right: 0, height: 380 },
+  streak: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: color.card, borderRadius: radius.pill, paddingVertical: 5, paddingHorizontal: 10 },
+  day: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  track: { height: 8, borderRadius: 4, backgroundColor: color.fill, overflow: 'hidden' },
+  fill: { height: '100%', borderRadius: 4, backgroundColor: color.primary },
 });

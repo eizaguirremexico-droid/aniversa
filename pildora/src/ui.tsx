@@ -44,16 +44,16 @@ export function Press({ onPress, onPressIn, onPressOut, children, style, disable
 }
 
 const TONES = {
-  ink: { bg: color.primary, lip: color.primaryLip, fg: color.ink },
-  paper: { bg: color.card, lip: color.line, fg: color.ink },
-  ghost: { bg: color.card, lip: color.line, fg: color.ink },
-  dark: { bg: color.ink, lip: '#000000', fg: color.paper },
+  ink: { bg: color.primary, fg: '#FFFFFF' },
+  paper: { bg: color.card, fg: color.primary },
+  ghost: { bg: color.primarySoft, fg: color.primary },
+  dark: { bg: color.ink, fg: '#FFFFFF' },
 } as const;
 
 export function Button({ label, icon, onPress, tone = 'ink', style, testID }: { label: string; icon?: IconName; onPress: () => void; tone?: keyof typeof TONES; style?: StyleProp<ViewStyle>; testID?: string }) {
   const t = TONES[tone];
   return (
-    <Press lip={5} onPress={onPress} testID={testID} style={[ui.button, { backgroundColor: t.bg, borderBottomColor: t.lip }, tone === 'ghost' && { borderWidth: 2, borderColor: color.line, borderBottomWidth: 5 }, style]}>
+    <Press onPress={onPress} testID={testID} style={[ui.button, { backgroundColor: t.bg }, style]}>
       {icon && <Ionicons name={icon} size={20} color={t.fg} />}
       <Txt v="button" c={t.fg}>{label}</Txt>
     </Press>
@@ -105,15 +105,15 @@ export function Sheet({ visible, title, onClose, children, action = 'Listo' }: {
 }
 
 export const ui = StyleSheet.create({
-  button: { height: 56, borderRadius: radius.md, borderBottomWidth: 5, flexDirection: 'row', gap: 10, alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch', paddingHorizontal: space.xxl },
+  button: { height: 52, borderRadius: radius.pill, flexDirection: 'row', gap: 10, alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch', paddingHorizontal: space.xxl },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: radius.pill, paddingVertical: 7, paddingHorizontal: 12, alignSelf: 'flex-start' },
-  card: { borderRadius: radius.lg, padding: space.lg, borderWidth: 2, borderBottomWidth: 5, borderColor: color.line },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' },
+  card: { borderRadius: radius.lg, padding: space.lg },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.3)' },
   sheet: { backgroundColor: color.paper, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: space.xxl, paddingBottom: 36, width: '100%', maxWidth, alignSelf: 'center' },
   grabber: { width: 44, height: 5, borderRadius: 3, backgroundColor: color.line, alignSelf: 'center', marginBottom: space.lg, marginTop: -8 },
-  list: { borderRadius: radius.lg, backgroundColor: color.card, borderWidth: 2, borderBottomWidth: 5, borderColor: color.line, paddingHorizontal: space.lg },
+  list: { borderRadius: radius.lg, backgroundColor: color.card, paddingHorizontal: space.lg },
   li: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 52, paddingVertical: space.md },
-  liSep: { borderTopWidth: 2, borderTopColor: color.line },
+  liSep: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#C6C6C8' },
   page: { paddingHorizontal: space.xl, gap: space.lg, maxWidth, width: '100%', alignSelf: 'center' },
   row: { flexDirection: 'row', alignItems: 'center' },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

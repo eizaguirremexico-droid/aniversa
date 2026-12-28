@@ -30,7 +30,7 @@ export function Calendar({ settings: s, records, today, onDay }: { settings: Set
   const avg = recs.length ? Math.round(recs.reduce((a, r) => a + Math.max(0, delayMin(r, s)), 0) / recs.length) : 0;
 
   return (
-    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[ui.page, { paddingTop: top + space.lg, paddingBottom: space.xxxl }]} style={{ backgroundColor: color.paper }}>
+    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[ui.page, { paddingTop: top + space.lg, paddingBottom: 120 }]} style={{ backgroundColor: color.paper }}>
       <Txt v="h1">Calendario</Txt>
 
       <Card style={{ padding: space.lg }}>
@@ -105,7 +105,7 @@ const Stat = ({ label, value, sep }: { label: string; value: string; sep?: boole
 const k = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', marginTop: space.sm },
   cell: { width: `${100 / 7}%`, aspectRatio: 0.92, alignItems: 'center', justifyContent: 'center' },
-  dot: { width: '84%', aspectRatio: 1, borderRadius: 99, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: color.fill },
+  dot: { width: '84%', aspectRatio: 1, borderRadius: 99, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   img: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
   scrim: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.2)' },
   placebo: { position: 'absolute', bottom: 0, width: 5, height: 5, borderRadius: 3, backgroundColor: color.placebo },

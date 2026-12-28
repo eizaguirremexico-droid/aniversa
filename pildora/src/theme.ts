@@ -1,61 +1,61 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// Sistema de diseño "Pili"
+// Sistema de diseño
 //
-// La app tiene un personaje, Pili, que avisa, insiste y celebra. Todo lo demás
-// la acompaña: color plano por estado del día, piezas con relieve que se hunden
-// al tocarlas, contornos de tinta y tipografía redonda.
+// Sigue el lenguaje de las apps actuales de Apple: fondo gris agrupado,
+// tarjetas blancas sin borde, la tipografía del sistema, un solo color de
+// acción y sombras suaves solo en lo que flota. El color de estado tiñe el
+// encabezado; Pili pone la personalidad.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const color = {
-  ink: '#2B2118', // texto y contornos
-  paper: '#FFF8EE', // fondo
+  ink: '#1C1C1E', // texto
+  paper: '#F2F2F7', // fondo agrupado
   card: '#FFFFFF',
-  fill: '#F4EADB', // superficies hundidas
-  line: '#E7DAC6', // bordes de tarjetas
-  muted: '#6B5E50', // texto secundario
-  faint: '#A89A88', // texto terciario, íconos inactivos
-  accent: '#C2410C', // texto de alerta
-  ok: '#1F8A4C',
-  primary: '#FF8A1F', // acción principal: el naranja del blíster
-  primaryLip: '#D9650A',
-  placebo: '#3DBE7B',
-  foil: '#DDE2EA', // aluminio del blíster
-  foilDeep: '#AEB6C4',
+  fill: '#E9E9EE', // rellenos, controles en reposo
+  line: '#E5E5EA', // separadores
+  muted: '#6C6C70', // texto secundario
+  faint: '#AEAEB2', // texto terciario, íconos inactivos
+  primary: '#007AFF', // acción
+  primarySoft: '#E5F1FF',
+  accent: '#D70015', // texto de alerta
+  ok: '#248A3D',
+  placebo: '#34C759',
 } as const;
 
-/** Colores por estado del día. `bg` fondo, `soft` superficie, `deep` texto sobre papel. */
+/** Colores por estado del día. `bg` color pleno, `soft` tinte de fondo, `deep` texto sobre claro. */
 export const mood = {
-  wait: { bg: '#8ED8F8', soft: '#DDF3FD', deep: '#0E6E99' },
-  due: { bg: '#FF6B3D', soft: '#FFE1D6', deep: '#C2410C' },
-  done: { bg: '#5FD39A', soft: '#DCF5E8', deep: '#1F8A4C' },
-  rest: { bg: '#C9C4F5', soft: '#ECEAFC', deep: '#4B3FB3' },
+  wait: { bg: '#007AFF', soft: '#DCEBFF', deep: '#0062CC' },
+  due: { bg: '#FF3B30', soft: '#FFE0DD', deep: '#D70015' },
+  done: { bg: '#34C759', soft: '#DDF5E3', deep: '#248A3D' },
+  rest: { bg: '#5856D6', soft: '#E6E6FA', deep: '#3634A3' },
 } as const;
 export type MoodName = keyof typeof mood;
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24, xxxl: 32 } as const;
-export const radius = { sm: 10, md: 16, lg: 20, xl: 28, pill: 999 } as const;
+export const radius = { sm: 10, md: 16, lg: 24, xl: 32, pill: 999 } as const;
 
-const display = 'Fredoka_700Bold';
-const heading = 'Fredoka_600SemiBold';
-const body = 'Nunito_600SemiBold';
-const bold = 'Nunito_800ExtraBold';
-const black = 'Nunito_900Black';
 const nums = ['tabular-nums' as const];
 
+/** Escala de texto de iOS, con la fuente del sistema. */
 export const type = {
-  mega: { fontFamily: display, fontSize: 72, lineHeight: 76, letterSpacing: -1, fontVariant: nums },
-  display: { fontFamily: display, fontSize: 32, lineHeight: 36 },
-  h1: { fontFamily: display, fontSize: 28, lineHeight: 33 },
-  h2: { fontFamily: heading, fontSize: 21, lineHeight: 26 },
-  title: { fontFamily: bold, fontSize: 16, lineHeight: 22 },
-  body: { fontFamily: body, fontSize: 16, lineHeight: 23 },
-  small: { fontFamily: body, fontSize: 13, lineHeight: 18 },
-  label: { fontFamily: bold, fontSize: 13, lineHeight: 18 },
-  button: { fontFamily: black, fontSize: 16, lineHeight: 20, letterSpacing: 0.8, textTransform: 'uppercase' as const },
-  chip: { fontFamily: bold, fontSize: 14, lineHeight: 19, fontVariant: nums },
+  mega: { fontSize: 76, lineHeight: 80, fontWeight: '700' as const, letterSpacing: -2, fontVariant: nums },
+  display: { fontSize: 34, lineHeight: 41, fontWeight: '700' as const, letterSpacing: 0.2 },
+  h1: { fontSize: 28, lineHeight: 34, fontWeight: '700' as const, letterSpacing: 0.2 },
+  h2: { fontSize: 22, lineHeight: 28, fontWeight: '700' as const },
+  title: { fontSize: 17, lineHeight: 22, fontWeight: '600' as const },
+  body: { fontSize: 17, lineHeight: 22, fontWeight: '400' as const },
+  small: { fontSize: 13, lineHeight: 18, fontWeight: '400' as const },
+  label: { fontSize: 13, lineHeight: 18, fontWeight: '600' as const },
+  button: { fontSize: 17, lineHeight: 22, fontWeight: '600' as const },
+  chip: { fontSize: 15, lineHeight: 20, fontWeight: '400' as const, fontVariant: nums },
 } as const;
 export type TypeName = keyof typeof type;
 
-export const shadow = { card: {}, float: {} } as const;
-export const fonts = { display, heading, body, bold, black };
+export const shadow = {
+  card: {},
+  /** Solo para lo que flota sobre el contenido. */
+  float: { shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 20, shadowOffset: { width: 0, height: 8 }, elevation: 8 },
+  soft: { shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
+} as const;
+
 export const maxWidth = 560;

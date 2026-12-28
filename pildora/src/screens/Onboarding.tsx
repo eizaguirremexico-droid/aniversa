@@ -33,8 +33,8 @@ export function Onboarding({ initial, today, onDone }: { initial: Settings; toda
           <View style={{ marginTop: space.xl }}><Mascot mood="done" size={190} /></View>
         </View>
         <View style={o.inner}>
-          <Button label="Empezar" tone="dark" onPress={() => setI(0)} />
-          <Txt v="small" c={color.ink} center style={{ marginTop: space.md }}>Son cuatro preguntas. Tus fotos no salen del teléfono.</Txt>
+          <Button label="Empezar" onPress={() => setI(0)} />
+          <Txt v="small" c={color.muted} center style={{ marginTop: space.md }}>Son cuatro preguntas. Tus fotos no salen del teléfono.</Txt>
         </View>
       </View>
     );
@@ -67,10 +67,10 @@ export function Onboarding({ initial, today, onDone }: { initial: Settings; toda
 }
 
 const o = StyleSheet.create({
-  welcome: { flex: 1, backgroundColor: mood.wait.bg, justifyContent: 'space-between' },
+  welcome: { flex: 1, backgroundColor: mood.wait.soft, justifyContent: 'space-between' },
   inner: { paddingHorizontal: space.xl, maxWidth, width: '100%', alignSelf: 'center' },
   top: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.xl, paddingVertical: space.sm, maxWidth, width: '100%', alignSelf: 'center' },
   bar: { flex: 1, flexDirection: 'row', gap: 6 },
-  seg: { flex: 1, height: 10, borderRadius: radius.pill, backgroundColor: color.line },
+  seg: { flex: 1, height: 4, borderRadius: radius.pill, backgroundColor: color.line },
   footer: { paddingHorizontal: space.xl, paddingTop: space.sm, maxWidth, width: '100%', alignSelf: 'center' },
 });

@@ -150,7 +150,7 @@ function Celebrate({ streak, nextLabel, onClose }: { streak: number; nextLabel: 
           <Txt v="h1" center style={{ marginTop: -space.sm }}>{streak === 1 ? 'día de racha' : 'días de racha'}</Txt>
         </Animated.View>
       </View>
-      <Button testID="party-close" label="Seguir" tone="dark" onPress={onClose} />
+      <Button testID="party-close" label="Seguir" onPress={onClose} />
     </View>
   );
 }
@@ -177,5 +177,5 @@ const c = StyleSheet.create({
   ghostThumb: { width: '100%', height: '100%' },
   review: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: color.paper, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: space.xxl, maxWidth, width: '100%', alignSelf: 'center' },
   peek: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: color.fill, borderRadius: radius.pill, paddingVertical: 10, paddingHorizontal: 14, alignSelf: 'flex-start', marginTop: space.md },
-  party: { flex: 1, alignItems: 'center', backgroundColor: mood.done.bg, padding: space.xl, paddingBottom: space.xxxl },
+  party: { flex: 1, alignItems: 'center', backgroundColor: mood.done.soft, padding: space.xl, paddingBottom: space.xxxl },
 });

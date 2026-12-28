@@ -1,16 +1,23 @@
-import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef } from 'react';
-import { Animated, Easing, Image, StyleSheet, View } from 'react-native';
+import { Animated, Easing, StyleSheet, View } from 'react-native';
+import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { type Records, type Settings, addDays, cycleStart, diffDays, dow, kindOf } from './pack';
-import { photoUri } from './store';
-import { color, radius } from './theme';
+import { color } from './theme';
 import { Press, Txt, nativeDriver } from './ui';
+
+const W = 700; // 7 columnas de 100
+const PAD = 26;
+const ROW = 96;
+const H = PAD * 2 + ROW * 4;
+const R = 30; // radio de la pastilla
+const cx = (i: number) => PAD + (W - PAD * 2) / 7 * (i + 0.5);
+const cy = (r: number) => PAD + ROW * (r + 0.5);
 
 /**
  * El blíster es la interfaz: la pastilla de hoy late y se toca para abrir la
- * cámara; cada hueco ya registrado guarda su foto y se toca para verla.
+ * cámara; cada hueco ya registrado se toca para ver su foto.
  */
-export function Blister({ settings: s, records, today, accent = color.ink, onToday, onDay }: {
+export function Blister({ settings: s, records, today, accent = color.primary, onToday, onDay }: {
   settings: Settings; records: Records; today: string; accent?: string; onToday?: () => void; onDay?: (day: string) => void;
 }) {
   const start = cycleStart(s, today);
@@ -19,74 +26,93 @@ export function Blister({ settings: s, records, today, accent = color.ink, onTod
 
   useEffect(() => {
     if (!pending) return;
-    const loop = Animated.loop(Animated.timing(pulse, { toValue: 1, duration: 1500, easing: Easing.out(Easing.quad), useNativeDriver: nativeDriver }));
+    const loop = Animated.loop(Animated.timing(pulse, { toValue: 1, duration: 1600, easing: Easing.out(Easing.quad), useNativeDriver: nativeDriver }));
     loop.start();
     return () => loop.stop();
   }, [pending, pulse]);
 
+  const cells = Array.from({ length: 28 }, (_, n) => {
+    const d = addDays(start, n);
+    const kind = kindOf(s, d);
+    const rec = records[d];
+    const prior = !rec && diffDays(d, s.since) > 0; // antes de usar la app
+    return { d, n, r: Math.floor(n / 7), i: n % 7, kind, rec, empty: !!rec || prior, missed: !rec && !prior && kind !== 'rest' && diffDays(d, today) > 0, isToday: d === today };
+  });
+  const bandRow = [0, 1, 2, 3].find((r) => kindOf(s, addDays(start, r * 7)) === 'placebo');
+  const pos = (c: { r: number; i: number }) => ({ left: `${(cx(c.i) / W) * 100}%` as const, top: `${(cy(c.r) / H) * 100}%` as const });
+
   return (
-    <View style={b.foil}>
-      <View style={b.strip}>
-        {Array.from({ length: 7 }, (_, i) => <Txt key={i} v="label" center style={b.dow}>{dow(addDays(start, i))}</Txt>)}
+    <View style={b.card}>
+      <View style={b.days}>
+        {Array.from({ length: 7 }, (_, i) => <Txt key={i} v="small" c={color.muted} center style={b.dow}>{dow(addDays(start, i))}</Txt>)}
       </View>
-      {[0, 1, 2, 3].map((r) => {
-        const band = kindOf(s, addDays(start, r * 7)) === 'placebo';
-        return (
-          <View key={r} style={[b.row, band && b.band]}>
-            {Array.from({ length: 7 }, (_, i) => {
-              const d = addDays(start, r * 7 + i);
-              const kind = kindOf(s, d);
-              const rec = records[d];
-              const prior = !rec && diffDays(d, s.since) > 0; // antes de usar la app
-              const missed = !rec && !prior && kind !== 'rest' && diffDays(d, today) > 0;
-              const isToday = d === today;
-              const cell = kind === 'rest' ? <View style={b.rest} /> : rec || prior ? (
-                <View style={[b.hole, band && { backgroundColor: '#E0975A', borderColor: '#B9703A' }]}>
-                  {rec && <Image source={{ uri: photoUri(rec.file) }} style={b.photo} />}
-                  {rec && <View style={b.check}><Ionicons name="checkmark" size={13} color="#fff" /></View>}
-                </View>
-              ) : (
-                <View style={[b.pill, kind === 'placebo' && { backgroundColor: color.placebo, borderColor: '#278F5A' }]}>
-                  <View style={b.shine} />
-                  {missed && <View style={b.missed}><Ionicons name="alert" size={11} color="#fff" /></View>}
-                </View>
-              );
+      <View style={b.pack}>
+        <Svg width="100%" height="100%" viewBox={`0 0 ${W} ${H}`}>
+          <Defs>
+            <LinearGradient id="foil" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor="#ECEEF2" /><Stop offset="1" stopColor="#D8DBE2" />
+            </LinearGradient>
+            <RadialGradient id="pill" cx="38%" cy="32%" r="75%">
+              <Stop offset="0" stopColor="#FFFFFF" /><Stop offset="0.6" stopColor="#FAFAFC" /><Stop offset="1" stopColor="#D2D6DE" />
+            </RadialGradient>
+            <RadialGradient id="placebo" cx="38%" cy="32%" r="75%">
+              <Stop offset="0" stopColor="#8EECA6" /><Stop offset="0.65" stopColor="#34C759" /><Stop offset="1" stopColor="#259A44" />
+            </RadialGradient>
+            <RadialGradient id="well" cx="50%" cy="62%" r="62%">
+              <Stop offset="0" stopColor="#D3D6DD" /><Stop offset="0.8" stopColor="#C6CAD2" /><Stop offset="1" stopColor="#AEB3BE" />
+            </RadialGradient>
+            <RadialGradient id="shade" cx="50%" cy="50%" r="50%">
+              <Stop offset="0.5" stopColor="#000" stopOpacity="0.28" /><Stop offset="1" stopColor="#000" stopOpacity="0" />
+            </RadialGradient>
+          </Defs>
+          <Rect x={0} y={0} width={W} height={H} rx={44} fill="url(#foil)" />
+          <Rect x={1} y={1} width={W - 2} height={H - 2} rx={43} fill="none" stroke="#FFFFFF" strokeWidth={2} />
+          {bandRow !== undefined && <Rect x={12} y={PAD + ROW * bandRow + 6} width={W - 24} height={ROW - 12} rx={(ROW - 12) / 2} fill="#FF9500" opacity={0.32} />}
+          {cells.map((c) => {
+            const x = cx(c.i), y = cy(c.r);
+            if (c.kind === 'rest') return <Circle key={c.n} cx={x} cy={y} r={5} fill="#C7CAD1" />;
+            if (c.empty) {
               return (
-                <View key={i} style={b.cell}>
-                  {isToday && pending && (
-                    <Animated.View pointerEvents="none" style={[b.pulse, { borderColor: accent, opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.9, 0] }), transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1.35] }) }] }]} />
-                  )}
-                  {isToday && pending && onToday ? (
-                    <Press testID="pill-today" onPress={onToday} style={b.touch}>{cell}</Press>
-                  ) : rec && onDay ? (
-                    <Press onPress={() => onDay(d)} style={b.touch}>{cell}</Press>
-                  ) : <View style={b.touch}>{cell}</View>}
-                  {isToday && <View pointerEvents="none" style={[b.todayRing, { borderColor: accent }]} />}
-                </View>
+                <Path key={c.n} d={`M${x - R - 4} ${y} a${R + 4} ${R + 4} 0 1 0 ${(R + 4) * 2} 0 a${R + 4} ${R + 4} 0 1 0 ${-(R + 4) * 2} 0`} fill="url(#well)" />
               );
-            })}
+            }
+            return [
+              <Circle key={`d${c.n}`} cx={x} cy={y} r={R + 9} fill="#FFFFFF" opacity={0.7} />,
+              <Ellipse key={`s${c.n}`} cx={x + 2} cy={y + 9} rx={R + 6} ry={R + 3} fill="url(#shade)" />,
+              <Circle key={`p${c.n}`} cx={x} cy={y} r={R} fill={c.kind === 'placebo' ? 'url(#placebo)' : 'url(#pill)'} />,
+              <Ellipse key={`h${c.n}`} cx={x - 9} cy={y - 12} rx={10} ry={6} fill="#FFFFFF" opacity={c.kind === 'placebo' ? 0.45 : 0.9} transform={`rotate(-28 ${x - 9} ${y - 12})`} />,
+            ];
+          })}
+          {cells.filter((c) => c.rec).map((c) => (
+            <Path key={`k${c.n}`} d={`M${cx(c.i) - 11} ${cy(c.r) + 1} l8 8 l15 -17`} stroke={color.ok} strokeWidth={6} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+          ))}
+          {cells.filter((c) => c.missed).map((c) => (
+            <Circle key={`m${c.n}`} cx={cx(c.i) + 22} cy={cy(c.r) - 22} r={10} fill="#FF3B30" stroke="#FFFFFF" strokeWidth={3} />
+          ))}
+        </Svg>
+
+        {cells.filter((c) => c.isToday).map((c) => (
+          <View key="today" pointerEvents="none" style={[b.spot, pos(c)]}>
+            {pending && <Animated.View style={[b.ring, { borderColor: accent, opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.7, 0] }), transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.5] }) }] }]} />}
+            <View style={[b.ring, { borderColor: accent }]} />
           </View>
-        );
-      })}
+        ))}
+        {cells.filter((c) => (c.isToday && pending && onToday) || (c.rec && onDay)).map((c) => (
+          <View key={`t${c.n}`} style={[b.spot, pos(c)]}>
+            <Press testID={c.isToday && pending ? 'pill-today' : undefined} onPress={() => (c.isToday && pending ? onToday?.() : onDay?.(c.d))} style={b.hit}><View /></Press>
+          </View>
+        ))}
+      </View>
     </View>
   );
 }
 
 const b = StyleSheet.create({
-  foil: { borderRadius: radius.lg, backgroundColor: color.foil, borderWidth: 2, borderBottomWidth: 6, borderColor: color.foilDeep, padding: 8, paddingBottom: 6, overflow: 'hidden' },
-  strip: { flexDirection: 'row', backgroundColor: color.card, borderRadius: 8, paddingVertical: 4, marginBottom: 4 },
-  dow: { flex: 1, fontSize: 10, lineHeight: 14, letterSpacing: 0.3 },
-  row: { flexDirection: 'row' },
-  band: { backgroundColor: '#FFC48A', marginHorizontal: -8, paddingHorizontal: 8, marginTop: 4 },
-  cell: { flex: 1, aspectRatio: 1, alignItems: 'center', justifyContent: 'center' },
-  touch: { width: '100%', height: '100%', alignItems: 'center', justifyContent: 'center' },
-  pill: { width: '70%', aspectRatio: 1, borderRadius: 99, backgroundColor: '#FFFFFF', borderWidth: 2, borderBottomWidth: 4, borderColor: color.foilDeep },
-  shine: { position: 'absolute', left: '18%', top: '14%', width: '30%', height: '22%', borderRadius: 99, backgroundColor: 'rgba(255,255,255,0.75)', transform: [{ rotate: '-30deg' }] },
-  hole: { width: '70%', aspectRatio: 1, borderRadius: 99, backgroundColor: '#BEC6D3', borderWidth: 2, borderTopWidth: 4, borderColor: '#98A1B2', alignItems: 'center', justifyContent: 'center' },
-  photo: { position: 'absolute', width: '100%', height: '100%', borderRadius: 99, opacity: 0.55 },
-  rest: { width: 8, height: 8, borderRadius: 4, backgroundColor: color.foilDeep },
-  check: { position: 'absolute', width: 20, height: 20, borderRadius: 10, backgroundColor: color.ok, alignItems: 'center', justifyContent: 'center' },
-  missed: { position: 'absolute', right: -6, top: -6, width: 18, height: 18, borderRadius: 9, backgroundColor: '#E5383B', alignItems: 'center', justifyContent: 'center' },
-  todayRing: { position: 'absolute', width: '88%', aspectRatio: 1, borderRadius: 99, borderWidth: 3 },
-  pulse: { position: 'absolute', width: '88%', aspectRatio: 1, borderRadius: 99, borderWidth: 3 },
+  card: { backgroundColor: color.card, borderRadius: 28, padding: 12, paddingTop: 10 },
+  days: { flexDirection: 'row', paddingHorizontal: `${(PAD / W) * 100}%`, marginBottom: 6 },
+  dow: { flex: 1, fontSize: 11, lineHeight: 14, fontWeight: '600' },
+  pack: { width: '100%', aspectRatio: W / H },
+  spot: { position: 'absolute', width: 0, height: 0, alignItems: 'center', justifyContent: 'center' },
+  ring: { position: 'absolute', width: 44, height: 44, borderRadius: 22, borderWidth: 3 },
+  hit: { width: 44, height: 44, borderRadius: 22 },
 });

@@ -3,11 +3,11 @@ import { useEffect, useRef } from 'react';
 import { Animated, Easing, View, type StyleProp, type ViewStyle } from 'react-native';
 import type { ReactNode } from 'react';
 import Svg, { Circle, ClipPath, Defs, Ellipse, G, Path, Rect } from 'react-native-svg';
-import { color, type MoodName } from './theme';
+import { color, shadow, type MoodName } from './theme';
 import { nativeDriver } from './ui';
 
 const INK = color.ink;
-const line = { stroke: INK, strokeWidth: 6, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' };
+const line = { stroke: INK, strokeWidth: 5, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' };
 
 function Face({ mood }: { mood: MoodName }) {
   if (mood === 'due') {
@@ -118,7 +118,7 @@ export function Mascot({ mood, size = 140, still }: { mood: MoodName; size?: num
         <Arms mood={mood} />
         <G clipPath="url(#body)">
           <Rect x={52} y={22} width={96} height={166} fill="#FFFDF8" />
-          <Rect x={52} y={132} width={96} height={60} fill={mood === 'rest' ? '#8E86D9' : '#FF7A1A'} />
+          <Rect x={52} y={132} width={96} height={60} fill={mood === 'rest' ? '#5856D6' : '#FF9500'} />
           <Path d="M66 70 Q66 40 92 34" stroke="#fff" strokeWidth={7} strokeLinecap="round" fill="none" opacity={0.9} />
         </G>
         <Path d="M52 132 L148 132" {...line} />
@@ -132,12 +132,10 @@ export function Mascot({ mood, size = 140, still }: { mood: MoodName; size?: num
 
 /** Lo que dice Pili. `tail` indica de qué lado sale el piquito. */
 export function Say({ children, tail = 'right', style }: { children: ReactNode; tail?: 'right' | 'bottom'; style?: StyleProp<ViewStyle> }) {
-  const tip = tail === 'right'
-    ? { right: -9, top: 26, borderTopWidth: 2, borderRightWidth: 2 }
-    : { bottom: -10, alignSelf: 'center' as const, borderBottomWidth: 2, borderRightWidth: 2 };
+  const tip = tail === 'right' ? { right: -6, top: 28 } : { bottom: -6, alignSelf: 'center' as const };
   return (
-    <View style={[{ backgroundColor: color.card, borderRadius: 18, borderWidth: 2, borderColor: INK, padding: 14 }, style]}>
-      <View style={[{ position: 'absolute', width: 16, height: 16, backgroundColor: color.card, borderColor: INK, transform: [{ rotate: '45deg' }] }, tip]} />
+    <View style={[{ backgroundColor: color.card, borderRadius: 22, padding: 16, ...shadow.soft }, style]}>
+      <View style={[{ position: 'absolute', width: 16, height: 16, borderRadius: 3, backgroundColor: color.card, transform: [{ rotate: '45deg' }] }, tip]} />
       {children}
     </View>
   );

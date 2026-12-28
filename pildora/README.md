@@ -46,4 +46,4 @@ los que faltaban hoy y se reprograman para el siguiente día de toma
 
 ## Diseño
 
-La app gira alrededor de Pili, una cápsula con cara que avisa, insiste y celebra (`src/Mascot.tsx`, dibujada en SVG, con una expresión por estado del día). El resto la acompaña: color plano por estado, botones con relieve que se hunden al tocarlos y tipografía redonda (Fredoka y Nunito). Los tokens están en `src/theme.ts`.
+Sigue el lenguaje de las apps actuales de Apple (Salud, Fitness): fondo gris agrupado, tarjetas blancas sin borde, tipografía del sistema, un solo azul de acción, barra de pestañas flotante y sombras suaves solo en lo que flota. El blíster (`src/Blister.tsx`) se dibuja en SVG con degradados para dar volumen a las pastillas. Pili (`src/Mascot.tsx`) pone la personalidad: una cápsula con una expresión por estado del día. Los tokens están en `src/theme.ts`.
