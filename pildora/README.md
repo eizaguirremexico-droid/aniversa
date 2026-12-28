@@ -47,3 +47,9 @@ los que faltaban hoy y se reprograman para el siguiente día de toma
 ## Diseño
 
 Dirección de arte: color pleno. Cada pantalla es un solo color plano que dice el estado del día (lila en espera, naranja si vas tarde, verde al tomarla, amarillo en descanso), con tinta casi negra y tarjetas blancas. No hay degradados ni sombras, ni piezas propias de iOS o Android: se ve igual en los dos. La jerarquía la hace la letra: etiqueta en mayúsculas, un dato gigante y una frase. El blíster (`src/Blister.tsx`) es una rejilla de círculos: relleno si ya se tomó, contorno si falta, verde suave si es placebo. Pili (`src/Mascot.tsx`) es una cápsula plana de dos colores que se expresa solo con los ojos y el movimiento. Los tokens están en `src/theme.ts`.
+
+## Verificación de la foto
+
+La app revisa la foto en el propio teléfono, sin internet ni modelos (`src/grid.ts`, `src/vision.ts`). En la cámara aparece una rejilla de círculos: se pone cada pastilla dentro de un círculo y el de hoy va en amarillo. Al disparar, la app recorta esa zona y mira cada casilla: una pastilla es un disco liso (blanco o verde); un hueco es aluminio roto u oscuro. La toma cuenta como verificada si la casilla de hoy está vacía y las pastillas que siguen se ven. Si no lo logra en dos intentos, deja registrar "sin verificar" para que los avisos nunca se queden sonando por un fallo de lectura. Las fotos elegidas de la galería (solo en web) se guardan sin verificar.
+
+Límites: está probado con una sola foto real de un blíster de 21+7; otras marcas, luces o ángulos pueden necesitar ajustar los umbrales de `src/grid.ts`. Comprueba que la pastilla salió del blíster, no que se tomó.

@@ -26,8 +26,8 @@ export type Settings = {
   since: string;
 };
 
-/** `due`: minuto del día en que tocaba, para medir la puntualidad. */
-export type DoseRecord = { file: string; at: number; due?: number };
+/** `due`: minuto del día en que tocaba. `verified`: la app vio el hueco de hoy en la foto. */
+export type DoseRecord = { file: string; at: number; due?: number; verified?: boolean };
 export type Records = Record<string, DoseRecord>;
 
 const pad = (n: number) => String(n).padStart(2, '0');

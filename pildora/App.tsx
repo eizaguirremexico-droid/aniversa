@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Animated, AppState, Image, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ensurePermission, reschedule } from './src/notify';
-import { ON_TIME, type Records, type Settings, addDays, cycleDay, dayKey, delayMin, fmtDay, fmtDur, fmtLong, fmtTime, kindOf, nextPillDay } from './src/pack';
+import { ON_TIME, PACKS, type Records, type Settings, addDays, cycleDay, dayKey, delayMin, fmtDay, fmtDur, fmtLong, fmtTime, kindOf, nextPillDay } from './src/pack';
 import { Calendar } from './src/screens/Calendar';
 import { Capture } from './src/screens/Capture';
 import { Home, moodOf, streakOf } from './src/screens/Home';
@@ -72,13 +72,13 @@ function Main() {
     await sync(s, records);
   };
 
-  const savePhoto = async (uri: string) => {
+  const savePhoto = async (uri: string, verified: boolean) => {
     if (!settings) return;
     try {
       const key = dayKey(new Date());
       const file = keepPhoto(uri, key);
       if (records[key]) dropPhoto(records[key].file);
-      const next = { ...records, [key]: { file, at: Date.now(), due: settings.hour * 60 + settings.minute } };
+      const next = { ...records, [key]: { file, at: Date.now(), due: settings.hour * 60 + settings.minute, verified } };
       setRecords(next);
       setNow(new Date());
       await saveRecords(next);
@@ -138,6 +138,8 @@ function Main() {
         visible={camera}
         title={`${kindOf(s, today) === 'placebo' ? 'Placebo' : 'Pastilla'} ${cycleDay(s, today) + 1}`}
         ghostUri={yesterday ? photoUri(yesterday.file) : undefined}
+        cell={cycleDay(s, today)}
+        rows={Math.ceil((PACKS[s.pack].active + PACKS[s.pack].placebo) / 7)}
         streakAfter={streakOf(s, records, today) + (records[today] ? 0 : 1)}
         nextLabel={`${next === addDays(today, 1) ? 'mañana' : `el ${fmtDay(next)}`} a las ${fmtTime(s.hour, s.minute)}`}
         onClose={() => setCamera(false)}
@@ -151,6 +153,7 @@ function Main() {
             <View style={[ui.row, { gap: space.sm, flexWrap: 'wrap' }]}>
               <Chip icon="time" label={fmtTime(new Date(rec.at).getHours(), new Date(rec.at).getMinutes())} />
               <Chip icon={late <= ON_TIME ? 'checkmark-circle' : 'alert-circle'} label={late <= ON_TIME ? 'A tiempo' : `${fmtDur(late)} tarde`} bg={late <= ON_TIME ? '#DDF5E5' : '#FFE3DC'} fg={late <= ON_TIME ? mood.done.deep : mood.due.deep} />
+              <Chip icon={rec.verified ? 'shield-checkmark' : 'help-circle'} label={rec.verified ? 'Hueco verificado' : 'Sin verificar'} />
               <Chip icon="ellipse" label={`${kindOf(s, detail) === 'placebo' ? 'Placebo' : 'Pastilla'} ${cycleDay(s, detail) + 1}`} />
             </View>
           </View>

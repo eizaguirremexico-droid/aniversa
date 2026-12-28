@@ -2,11 +2,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Animated, Easing, Image, Linking, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Mascot } from '../Mascot';
+import { provesDose } from '../grid';
 import { color, maxWidth, mood, radius, space } from '../theme';
+import { frameInPhoto, readPhoto } from '../vision';
 import { Backdrop, Button, Chip, Count, IconBtn, Press, Rise, Txt, haptic, nativeDriver, ui } from '../ui';
 
 type P = {
@@ -18,8 +20,15 @@ type P = {
   nextLabel: string;
   onClose: () => void;
   /** Guarda la foto. Se llama antes de mostrar la celebración. */
-  onSave: (uri: string) => Promise<void>;
+  onSave: (uri: string, verified: boolean) => Promise<void>;
+  /** Casilla de la pastilla de hoy (0 = primera) y filas del blíster. */
+  cell: number;
+  rows: number;
 };
+
+/** Resultado de revisar la foto. `skip`: no se pudo revisar. */
+type Box = ComponentRef<typeof View>;
+type Check = 'busy' | 'ok' | 'no' | 'skip';
 
 export function Capture(p: P) {
   const insets = useSafeAreaInsets();
@@ -31,41 +40,72 @@ export function Capture(p: P) {
   const [shot, setShot] = useState<string | null>(null);
   const [peek, setPeek] = useState(false);
   const [done, setDone] = useState(false);
+  const [check, setCheck] = useState<Check>('busy');
+  const [count, setCount] = useState(0);
+  const [fails, setFails] = useState(0);
+  const root = useRef<Box>(null);
+  const frame = useRef<Box>(null);
 
   useEffect(() => {
     if (!p.visible) return;
-    setShot(null); setDone(false); setTorch(false); setPeek(false); setReady(false);
+    setShot(null); setDone(false); setFails(0); setTorch(false); setPeek(false); setReady(false);
     if (perm && !perm.granted && perm.canAskAgain) ask();
   }, [p.visible, perm?.granted]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const box = (v: Box | null) => new Promise<{ x: number; y: number; width: number; height: number }>((ok) => {
+    if (!v) return ok({ x: 0, y: 0, width: 0, height: 0 });
+    v.measureInWindow((x, y, width, height) => ok({ x, y, width, height }));
+  });
 
   const snap = async () => {
     if (!ready) return;
     haptic.thud();
-    const pic = await cam.current?.takePictureAsync({ quality: 0.6 });
-    if (pic?.uri) setShot(pic.uri);
+    const [view, fr] = await Promise.all([box(root.current), box(frame.current)]);
+    const pic = await cam.current?.takePictureAsync({ quality: 0.8 });
+    if (!pic?.uri) return;
+    setCheck('busy');
+    setShot(pic.uri);
+    try {
+      // La app mira solo lo que quedó dentro del marco y busca el hueco de hoy.
+      const crop = frameInPhoto(pic, view, { ...fr, x: fr.x - view.x, y: fr.y - view.y });
+      const read = await readPhoto(pic.uri, pic, crop, p.rows);
+      const ok = provesDose(read, p.cell);
+      setCount(read.count);
+      setCheck(ok ? 'ok' : 'no');
+      if (ok) haptic.win(); else setFails((n) => n + 1);
+    } catch {
+      setCheck('skip');
+    }
   };
-  // Solo en web (pruebas): elegir un archivo en vez de usar la cámara.
+  // Solo en web (pruebas): elegir un archivo. Sin marco no hay cómo revisarlo.
   const pick = async () => {
     const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.6 });
-    if (!r.canceled) setShot(r.assets[0].uri);
+    if (!r.canceled) { setCheck('skip'); setShot(r.assets[0].uri); }
   };
   const confirm = async () => {
     if (!shot) return;
-    await p.onSave(shot);
+    await p.onSave(shot, check === 'ok');
     haptic.win();
     setDone(true);
   };
+  const pillNo = p.cell + 1;
+  const verdict = {
+    busy: { h: 'Revisando la foto…', s: 'Busco el hueco de hoy en el blíster.' },
+    ok: { h: 'Veo el hueco de hoy', s: `La pastilla ${pillNo} ya no está. Conté ${count} en el blíster.` },
+    no: { h: 'No veo el hueco de hoy', s: `Parece que la pastilla ${pillNo} sigue ahí, o la foto quedó movida. Pon cada pastilla dentro de un círculo.` },
+    skip: { h: 'No pude revisar esta foto', s: 'Se guardará como comprobante, marcada sin verificar.' },
+  }[check];
 
   return (
     <Modal visible={p.visible} animationType="slide" onRequestClose={p.onClose} statusBarTranslucent>
       {done ? (
         <Celebrate streak={p.streakAfter} nextLabel={p.nextLabel} onClose={p.onClose} />
       ) : (
-        <View style={c.root}>
+        <View ref={root} style={c.root}>
           {shot ? (
             <Image source={{ uri: peek && p.ghostUri ? p.ghostUri : shot }} style={StyleSheet.absoluteFill} resizeMode="cover" />
           ) : perm?.granted ? (
-            <CameraView ref={cam} style={StyleSheet.absoluteFill} facing="back" enableTorch={torch} onCameraReady={() => setReady(true)} />
+            <CameraView ref={cam} style={StyleSheet.absoluteFill} facing="back" mirror={false} enableTorch={torch} onCameraReady={() => setReady(true)} />
           ) : null}
 
           <View style={[c.top, { paddingTop: insets.top + space.sm }]}>
@@ -76,12 +116,20 @@ export function Capture(p: P) {
 
           {!shot && (
             <View style={c.stage} pointerEvents="none">
-              <View style={c.frame}>
+              <View ref={frame} testID="frame" style={[c.frame, { aspectRatio: 7 / (p.rows * 1.1) }]}>
                 {ghost && p.ghostUri && <Image source={{ uri: p.ghostUri }} style={c.ghost} resizeMode="cover" />}
-                {(['tl', 'tr', 'bl', 'br'] as const).map((k) => <View key={k} style={[c.corner, c[k]]} />)}
+                {Array.from({ length: p.rows }, (_, j) => (
+                  <View key={j} style={c.gridRow}>
+                    {Array.from({ length: 7 }, (_, i) => (
+                      <View key={i} style={c.gridCell}>
+                        <View style={[c.ring, j * 7 + i === p.cell && c.ringNow]} />
+                      </View>
+                    ))}
+                  </View>
+                ))}
               </View>
               <View style={c.hint}>
-                <Txt v="chip" c="#fff">{ghost ? 'Alinea con la foto de ayer: debe faltar una más' : 'Encuadra el blíster completo, con el hueco de hoy'}</Txt>
+                <Txt v="chip" c="#fff">Pon cada pastilla dentro de un círculo. El amarillo es el hueco de hoy.</Txt>
               </View>
             </View>
           )}
@@ -97,8 +145,10 @@ export function Capture(p: P) {
 
           {shot ? (
             <View style={[c.review, { paddingBottom: insets.bottom + space.xl }]}>
-              <Txt v="h1">¿Se ve el hueco de hoy?</Txt>
-              <Txt v="body" c={color.muted} style={{ marginTop: space.xs }}>Esta foto es tu comprobante. Al registrarla se apagan los avisos.</Txt>
+              <Rise key={check} from={12}>
+                <Txt v="h1">{verdict.h}</Txt>
+                <Txt v="body" c={color.muted} style={{ marginTop: space.xs }}>{verdict.s}</Txt>
+              </Rise>
               {p.ghostUri && (
                 <Pressable onPressIn={() => setPeek(true)} onPressOut={() => setPeek(false)} style={c.peek}>
                   <Ionicons name="eye" size={16} color={color.ink} />
@@ -106,9 +156,14 @@ export function Capture(p: P) {
                 </Pressable>
               )}
               <View style={[ui.row, { gap: space.sm, marginTop: space.lg }]}>
-                <Button label="Repetir" tone="ghost" onPress={() => setShot(null)} style={{ flex: 1, alignSelf: 'auto' }} />
-                <Button testID="confirm" label="Registrar" icon="checkmark" onPress={confirm} style={{ flex: 1.4, alignSelf: 'auto' }} />
+                <Button label="Repetir" tone={check === 'no' ? 'ink' : 'ghost'} onPress={() => setShot(null)} style={{ flex: 1, alignSelf: 'auto' }} />
+                {(check === 'ok' || check === 'skip') && <Button testID="confirm" label="Registrar" icon="checkmark" onPress={confirm} style={{ flex: 1.4, alignSelf: 'auto' }} />}
               </View>
+              {check === 'no' && fails >= 2 && (
+                <Press onPress={confirm} style={{ alignSelf: 'center', marginTop: space.lg }}>
+                  <Txt v="small" c={color.muted} style={{ textDecorationLine: 'underline' }}>Registrar sin verificar</Txt>
+                </Press>
+              )}
             </View>
           ) : (
             <View style={[c.bottom, { paddingBottom: insets.bottom + space.xl }]}>
@@ -187,7 +242,11 @@ const c = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#0B0710' },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.xl, zIndex: 2 },
   stage: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.xl, gap: space.lg },
-  frame: { width: '100%', maxWidth: 420, aspectRatio: 1.7, borderRadius: radius.md, overflow: 'hidden' },
+  frame: { width: '100%', maxWidth: 420, overflow: 'hidden' },
+  gridRow: { flex: 1, flexDirection: 'row' },
+  gridCell: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  ring: { width: '62%', aspectRatio: 1, borderRadius: 999, borderWidth: 2, borderColor: 'rgba(255,255,255,0.75)' },
+  ringNow: { borderColor: '#FFD36B', borderWidth: 3.5 },
   ghost: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, opacity: 0.4 },
   corner: CORNER,
   tl: { top: 0, left: 0, borderTopWidth: 4, borderLeftWidth: 4, borderTopLeftRadius: radius.md },
@@ -202,7 +261,7 @@ const c = StyleSheet.create({
   shutterIn: { width: 64, height: 64, borderRadius: 32, backgroundColor: '#fff' },
   ghostBtn: { width: 52, height: 52, borderRadius: 14, borderWidth: 2.5, borderColor: 'rgba(255,255,255,0.5)', overflow: 'hidden' },
   ghostThumb: { width: '100%', height: '100%' },
-  review: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: color.paper, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: space.xxl, maxWidth, width: '100%', alignSelf: 'center' },
+  review: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: color.solid, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: space.xxl, maxWidth, width: '100%', alignSelf: 'center' },
   peek: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: color.fill, borderRadius: radius.pill, paddingVertical: 10, paddingHorizontal: 14, alignSelf: 'flex-start', marginTop: space.md },
   party: { flex: 1, alignItems: 'center', padding: space.xl, paddingBottom: space.xxxl },
 });
