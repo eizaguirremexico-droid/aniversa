@@ -2,6 +2,7 @@
 // teléfono solo salen: nombres, hora, qué días toca, la posición en el blíster
 // y quién registró. Las fotos nunca se mandan.
 import { createHandler, memoryStore } from '../server/core';
+import { Platform } from 'react-native';
 import { PACKS, type Records, type Settings, addDays, cycleStart, dayKey, diffDays, kindOf } from './pack';
 
 const URL = process.env.EXPO_PUBLIC_PAREJA_URL ?? '';
@@ -13,7 +14,7 @@ export const pairDemo = URL === 'demo';
 export type Taken = { day: string; at: number; verified: boolean };
 export type OwnerView = { name: string; minute: number; tz: number; days: string[]; start: string; rows: number; taken: (Taken & { by: 'owner' | 'partner' }) | null };
 export type Link =
-  | { role: 'owner'; id: string; token: string; name: string; code: string; expires: number; partner: string | null }
+  | { role: 'owner'; id: string; token: string; name: string; /** Nulo mientras no invite a nadie (versión web). */ code: string | null; expires: number; partner: string | null }
   | { role: 'partner'; id: string; token: string; owner: OwnerView };
 
 export class PairError extends Error {}
@@ -47,23 +48,41 @@ export const pairMessage = (e: unknown) => {
   const code = e instanceof PairError ? e.message : '';
   if (code === 'codigo') return 'Ese código no existe, ya se usó o caducó. Pide uno nuevo.';
   if (code === 'espera') return 'Fueron demasiados intentos. Espera 10 minutos.';
+  if (code === 'sin-permiso') return 'Primero activa los avisos.';
   if (code === 'red') return 'No hay conexión. Revisa tu internet e inténtalo otra vez.';
   return 'Algo falló. Inténtalo otra vez.';
 };
 export const isGone = (e: unknown) => e instanceof PairError && e.message === 'sin-conexion';
+
+/** En la web el servidor manda los recordatorios, así que necesita cada cuánto insistir. */
+const webApp = Platform.OS === 'web' && pairEnabled && !pairDemo;
+export const apiKey = async (): Promise<string> => (await (await fetch(URL)).json()).key;
+
+/** Registro de este navegador. Se guarda antes de llamar al servidor, para poder repetirlo sin duplicarlo. */
+export const newOwner = (): Link => {
+  const hex = (n: number) => [...crypto.getRandomValues(new Uint8Array(n))].map((x) => x.toString(16).padStart(2, '0')).join('');
+  return { role: 'owner', id: hex(16), token: hex(32), name: '', code: null, expires: 0, partner: null };
+};
+export const testPush = (l: Link) => call('test', { role: l.role, id: l.id, token: l.token });
 
 const schedule = (s: Settings) => {
   const today = dayKey(new Date());
   return {
     minute: s.hour * 60 + s.minute,
     tz: new Date().getTimezoneOffset(),
+    ...(webApp ? { interval: s.configured ? s.intervalMin : 0 } : {}),
     start: cycleStart(s, today),
     rows: Math.ceil((PACKS[s.pack].active + PACKS[s.pack].placebo) / 7),
     days: Array.from({ length: 60 }, (_, i) => addDays(today, i)).filter((d) => kindOf(s, d) !== 'rest'),
   };
 };
 
-export async function invite(name: string, s: Settings, push: string | null): Promise<Link> {
+export async function invite(name: string, s: Settings, push: string | null, link: Link | null): Promise<Link> {
+  if (webApp) {
+    const l = link?.role === 'owner' ? link : (newOwner() as Owner);
+    await enroll(l, s, push);
+    return { ...l, name: name.trim(), ...(await call('invite', { id: l.id, token: l.token, name })) };
+  }
   const r = await call('create', { name, push, schedule: schedule(s) });
   return { role: 'owner', name: name.trim(), partner: null, ...r };
 }
@@ -76,12 +95,25 @@ export async function join(code: string, name: string, push: string | null): Pro
 type Owner = Extract<Link, { role: 'owner' }>;
 type Partner = Extract<Link, { role: 'partner' }>;
 
+/** Da de alta este navegador si el servidor no lo conoce. */
+async function enroll(l: Owner, s: Settings, push: string | null) {
+  try { return await call('sync', { id: l.id, token: l.token, push, schedule: schedule(s), taken: null }); } catch (e) {
+    if (!isGone(e)) throw e;
+    await call('create', { id: l.id, token: l.token, push, schedule: schedule(s) });
+  }
+}
+
 /** Manda cómo va el día. Se repite al abrir la app, así que un fallo de red se corrige solo. */
 export async function syncOwner(l: Owner, s: Settings, records: Records, push: string | null, deny?: number): Promise<{ link: Link; records: Records }> {
   const day = dayKey(new Date());
   const rec = records[day];
-  const { partner, takes } = await call('sync', { id: l.id, token: l.token, push, schedule: schedule(s), deny, taken: rec && !rec.by ? { day, at: rec.at, verified: !!rec.verified } : null });
-  return { link: { ...l, partner }, records: merge(s, records, partner, takes) };
+  const send = () => call('sync', { id: l.id, token: l.token, push, schedule: schedule(s), deny, taken: rec && !rec.by ? { day, at: rec.at, verified: !!rec.verified } : null });
+  const { partner, code, takes } = await send().catch(async (e) => {
+    if (!webApp || !isGone(e)) throw e;
+    await enroll(l, s, push);
+    return send();
+  });
+  return { link: { ...l, partner, code: code ?? null }, records: merge(s, records, partner, takes) };
 }
 
 /** Suma las tomas que registró la pareja y quita las suyas que ya no valen. Devuelve el mismo objeto si nada cambió. */
@@ -106,12 +138,14 @@ export async function fetchOwner(l: Partner, push: string | null): Promise<Link>
   return { ...l, owner };
 }
 
-export async function leave(l: Link): Promise<void> {
+/** Corta la conexión. En la web, quien toma la pastilla conserva sus recordatorios. */
+export async function leave(l: Link): Promise<Link | null> {
   try {
     await call('leave', { role: l.role, id: l.id, token: l.token });
   } catch (e) {
     if (!isGone(e)) throw e;
   }
+  return webApp && l.role === 'owner' ? { ...l, name: '', code: null, expires: 0, partner: null } : null;
 }
 
 /** Día de hoy y hora de la pastilla según el teléfono de quien la toma. */

@@ -101,6 +101,96 @@ test('ella corrige una toma equivocada y se puede volver a registrar', async () 
   assert.equal(sent.filter(([, t]) => t === 'Luis registró tu pastilla').length, 2);
 });
 
+const WEB = (n) => JSON.stringify({ endpoint: `https://web.push.apple.com/${n}`, keys: { p256dh: 'x', auth: 'y' } });
+const HOUR = 3600000;
+
+function clock() {
+  const sent = [];
+  const at = new Map();
+  const gone = new Set();
+  const h = createHandler({
+    store: memoryStore(),
+    push: async (to, m) => { if (gone.has(to)) throw Object.assign(new Error('410'), { gone: true }); sent.push([to, m.title]); },
+    wake: (id, t) => { if (t) at.set(id, t); else at.delete(id); },
+  });
+  return { h, sent, at, gone };
+}
+const today = () => new Date().toISOString().slice(0, 10);
+const plus = (n) => new Date(Date.now() + n * 24 * HOUR).toISOString().slice(0, 10);
+const web = (o) => ({ minute: 1260, tz: 0, days: [plus(1), plus(2)], start: today(), rows: 4, interval: 5, ...o });
+const KEY = { id: 'a'.repeat(32), token: 'b'.repeat(64) };
+
+test('web: avisa a la hora, insiste cada 5 minutos y calla al registrar', async () => {
+  const { h, sent, at } = clock();
+  await h({ op: 'create', ...KEY, push: WEB('ella'), schedule: web() });
+  const due = Date.parse(`${plus(1)}T21:00:00Z`);
+  assert.equal(at.get(KEY.id), due);
+  await h.tick(KEY.id, due, due + 400);
+  assert.equal(at.get(KEY.id), due + 5 * 60000);
+  await h.tick(KEY.id, at.get(KEY.id), at.get(KEY.id) + 400);
+  assert.deepEqual(sent.map((x) => x[1]), ['💊 Hora de tu pastilla', '💊 Falta la foto del blíster']);
+  await h({ op: 'sync', ...KEY, schedule: web(), taken: { day: plus(1), at: 1 } });
+  assert.equal(at.get(KEY.id), Date.parse(`${plus(2)}T21:00:00Z`));
+});
+
+test('web: insiste hasta medianoche y no manda avisos viejos', async () => {
+  const { h, sent, at } = clock();
+  await h({ op: 'create', ...KEY, push: WEB('ella'), schedule: web() });
+  const due = Date.parse(`${plus(1)}T21:00:00Z`);
+  let n = 0;
+  while (at.get(KEY.id) < due + 3 * HOUR) { await h.tick(KEY.id, at.get(KEY.id), at.get(KEY.id)); n++; }
+  assert.equal(n, 36);
+  assert.equal(at.get(KEY.id), due + 24 * HOUR);
+  sent.length = 0;
+  await h.tick(KEY.id, due + 24 * HOUR, due + 25 * HOUR); // el servidor despertó una hora tarde
+  assert.equal(sent.length, 0);
+});
+
+test('web: repetir el registro no lo duplica y otra llave no lo toca', async () => {
+  const { h, at } = clock();
+  await h({ op: 'create', ...KEY, schedule: web() });
+  assert.equal((await h({ op: 'create', ...KEY, schedule: web() }))[0], 200);
+  assert.equal(at.size, 1);
+  assert.equal((await h({ op: 'create', id: KEY.id, token: 'c'.repeat(64), schedule: web() }))[0], 404);
+});
+
+test('web: la pareja recibe un solo recordatorio y su foto calla los avisos', async () => {
+  const { h, sent, at } = clock();
+  await h({ op: 'create', ...KEY, push: WEB('ella'), schedule: web() });
+  const [, i] = await h({ op: 'invite', ...KEY, name: 'Ana' });
+  const [, b] = await h({ op: 'join', code: i.code, name: 'Luis', push: WEB('el') });
+  const due = Date.parse(`${plus(1)}T21:00:00Z`);
+  sent.length = 0;
+  await h.tick(KEY.id, due, due);
+  await h.tick(KEY.id, at.get(KEY.id), at.get(KEY.id));
+  assert.deepEqual(sent.filter((x) => x[0] === WEB('el')).map((x) => x[1]), ['💊 Hora de la pastilla de Ana']);
+  await h({ op: 'take', id: b.id, token: b.token, taken: { day: plus(1), at: 5 } });
+  assert.equal(at.get(KEY.id), due + 24 * HOUR);
+});
+
+test('web: si la pareja se va, los recordatorios de ella siguen', async () => {
+  const { h, at } = clock();
+  await h({ op: 'create', ...KEY, push: WEB('ella'), schedule: web() });
+  const [, i] = await h({ op: 'invite', ...KEY, name: 'Ana' });
+  const [, b] = await h({ op: 'join', code: i.code, name: 'Luis' });
+  await h({ op: 'leave', role: 'partner', id: b.id, token: b.token });
+  const [s, r] = await h({ op: 'sync', ...KEY, schedule: web() });
+  assert.deepEqual([s, r.partner, r.code], [200, null, null]);
+  assert.ok(at.get(KEY.id));
+  assert.equal((await h({ op: 'state', id: b.id, token: b.token }))[0], 404);
+});
+
+test('web: olvida la dirección de quien quitó la app', async () => {
+  const { h, sent, at, gone } = clock();
+  await h({ op: 'create', ...KEY, push: WEB('ella'), schedule: web() });
+  gone.add(WEB('ella'));
+  await h.tick(KEY.id, at.get(KEY.id), at.get(KEY.id));
+  gone.clear();
+  await h.tick(KEY.id, at.get(KEY.id), at.get(KEY.id));
+  assert.equal(sent.length, 0);
+  assert.equal((await h({ op: 'test', ...KEY }))[0], 409);
+});
+
 test('rechaza datos raros', async () => {
   const { h } = setup();
   for (const b of [null, {}, { op: 'constructor' }, { op: 'create', name: '', schedule }, { op: 'create', name: 'A', schedule: { ...schedule, minute: 9999 } }]) assert.equal((await h(b))[0], 400);

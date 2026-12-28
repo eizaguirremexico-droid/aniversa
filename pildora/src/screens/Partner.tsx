@@ -1,14 +1,15 @@
 // El teléfono de la pareja: entrar con el código y ver cómo va el día.
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Mascot } from '../Mascot';
 import { pushToken } from '../notify';
 import { addDays, fmtDay, fmtDur, fmtTime } from '../pack';
 import { type Link, type OwnerView, dueAt, join, leave, ownerDay, pairDemo, pairMessage } from '../pair';
 import { Busy, Fact, Field, Quiet } from '../PairPanel';
+import { askNotify, webApp } from '../web';
 import { color, maxWidth, mood, radius, space, type MoodName } from '../theme';
-import { Backdrop, Button, IconBtn, Rise, Txt, haptic, ui } from '../ui';
+import { Backdrop, Button, IconBtn, Press, Rise, Txt, haptic, notice, ui } from '../ui';
 
 export function Join({ onBack, onLink }: { onBack: () => void; onLink: (l: Link) => Promise<void> }) {
   const insets = useSafeAreaInsets();
@@ -22,6 +23,7 @@ export function Join({ onBack, onLink }: { onBack: () => void; onLink: (l: Link)
     if (!name.trim()) return setErr('Escribe tu nombre para que sepa que entraste.');
     setBusy(true); setErr('');
     try {
+      if (webApp) await askNotify();
       const l = await join(code, name, await pushToken());
       haptic.win();
       await onLink(l);
@@ -65,7 +67,7 @@ export const partnerMood = (o: OwnerView, now: Date): MoodName => {
   return now.getTime() < dueAt(o, day) ? 'wait' : 'due';
 };
 
-export function PartnerHome({ link, now, notifOk, stale, onPhoto, onLeave }: { link: Extract<Link, { role: 'partner' }>; now: Date; notifOk: boolean; stale: boolean; onPhoto: () => void; onLeave: () => Promise<void> }) {
+export function PartnerHome({ link, now, notifOk, onNotif, stale, onPhoto, onLeave }: { link: Extract<Link, { role: 'partner' }>; now: Date; notifOk: boolean; onNotif: () => void; stale: boolean; onPhoto: () => void; onLeave: () => Promise<void> }) {
   const insets = useSafeAreaInsets();
   const [busy, setBusy] = useState(false);
   const o = link.owner;
@@ -84,7 +86,7 @@ export function PartnerHome({ link, now, notifOk, stale, onPhoto, onLeave }: { l
 
   const out = async () => {
     setBusy(true);
-    try { await leave(link); await onLeave(); } catch (e) { Alert.alert('No se pudo salir', pairMessage(e)); setBusy(false); }
+    try { await leave(link); await onLeave(); } catch (e) { notice('No se pudo salir', pairMessage(e)); setBusy(false); }
   };
 
   return (
@@ -100,7 +102,7 @@ export function PartnerHome({ link, now, notifOk, stale, onPhoto, onLeave }: { l
           </Rise>
         </View>
         {stale && <Note title="Sin conexión">Esto es lo último que supe. Se actualiza solo cuando vuelva el internet.</Note>}
-        {!notifOk && <Note title="Me tienes silenciada">Activa los avisos en los ajustes del teléfono.</Note>}
+        {!notifOk && <Press testID="notif-on" onPress={onNotif}><Note title="Me tienes silenciada">Toca aquí para activar los avisos.</Note></Press>}
         {pairDemo && <Note title="Demostración">Hace de segundo teléfono. Los avisos solo llegan en la app instalada.</Note>}
         {(m === 'wait' || m === 'due') && <Rise delay={200} from={30}><Button testID="partner-cta" label="Tomar foto del blíster" onPress={onPhoto} /></Rise>}
         {busy ? <Busy /> : <Quiet testID="partner-leave" label="Dejar de acompañar" onPress={out} />}

@@ -4,6 +4,7 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Animated, Easing, Image, Linking, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { webApp } from '../web';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Mascot } from '../Mascot';
 import { provesDose } from '../grid';
@@ -93,6 +94,8 @@ export function Capture(p: P) {
     haptic.win();
     setDone(true);
   };
+  // Con cámara no se ofrece: la foto elegida no se puede verificar.
+  const canPick = Platform.OS === 'web' && (!webApp || !perm?.granted);
   const pillNo = p.cell + 1;
   const verdict = {
     busy: { h: 'Revisando la foto…', s: 'Busco el hueco de hoy en el blíster.' },
@@ -177,12 +180,12 @@ export function Capture(p: P) {
                   <Press onPress={() => setGhost(!ghost)} style={[c.ghostBtn, ghost && { borderColor: mood.done.bg }]}>
                     <Image source={{ uri: p.ghostUri }} style={c.ghostThumb} />
                   </Press>
-                ) : Platform.OS === 'web' ? <IconBtn testID="pick" name="images" onPress={pick} bg="rgba(255,255,255,0.16)" fg="#fff" size={52} /> : null}
+                ) : canPick ? <IconBtn testID="pick" name="images" onPress={pick} bg="rgba(255,255,255,0.16)" fg="#fff" size={52} /> : null}
                 {p.ghostUri && <Txt v="small" c="rgba(255,255,255,0.75)" style={{ fontSize: 11 }}>{ghost ? 'Ayer: sí' : 'Ver ayer'}</Txt>}
               </View>
               <Press testID="shutter" onPress={snap} quiet style={c.shutter}><View style={c.shutterIn} /></Press>
               <View style={c.side}>
-                {p.ghostUri && Platform.OS === 'web' ? <IconBtn testID="pick" name="images" onPress={pick} bg="rgba(255,255,255,0.16)" fg="#fff" size={52} /> : null}
+                {p.ghostUri && canPick ? <IconBtn testID="pick" name="images" onPress={pick} bg="rgba(255,255,255,0.16)" fg="#fff" size={52} /> : null}
               </View>
             </View>
           )}

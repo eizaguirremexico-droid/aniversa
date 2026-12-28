@@ -1,20 +1,22 @@
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Animated, AppState, Image, StyleSheet, View } from 'react-native';
+import { Animated, AppState, Image, Linking, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { cancelAll, ensurePermission, onNotice, pushToken, reschedule, schedulePartner } from './src/notify';
+import { askNotify, blocked, mustInstall, webApp } from './src/web';
+import { cancelAll, ensurePermission, onNotice, pushToken, reschedule, schedulePartner, testNotification } from './src/notify';
 import { ON_TIME, PACKS, type Records, type Settings, addDays, cycleDay, dayKey, delayMin, fmtDay, fmtDur, fmtLong, fmtTime, kindOf, nextPillDay } from './src/pack';
-import { type Link, dueAt, fetchOwner, isGone, ownerCell, ownerDay, pairDemo, pairMessage, syncOwner, takeFor } from './src/pair';
+import { type Link, dueAt, fetchOwner, isGone, newOwner, ownerCell, ownerDay, pairDemo, pairMessage, syncOwner, takeFor, testPush } from './src/pair';
 import { Calendar } from './src/screens/Calendar';
 import { Capture } from './src/screens/Capture';
 import { Home, moodOf, streakOf } from './src/screens/Home';
 import { Onboarding } from './src/screens/Onboarding';
+import { Install } from './src/screens/Install';
 import { PartnerHome } from './src/screens/Partner';
 import { SettingsScreen } from './src/screens/Settings';
 import { dropPhoto, keepPhoto, loadAll, photoUri, pickPhone, saveLink, saveRecords, saveSettings } from './src/store';
 import { color, mood, radius, shadow, space } from './src/theme';
-import { Backdrop, Chip, Press, Rise, Sheet, Txt, nativeDriver, ui, type IconName } from './src/ui';
+import { Backdrop, Chip, Press, Rise, Sheet, Txt, nativeDriver, notice, ui, type IconName } from './src/ui';
 
 type Tab = 'hoy' | 'calendario' | 'ajustes';
 const TABS: { key: Tab; label: string; icon: IconName }[] = [
@@ -24,7 +26,7 @@ const TABS: { key: Tab; label: string; icon: IconName }[] = [
 ];
 
 export default function App() {
-  return <SafeAreaProvider>{pairDemo ? <Demo /> : <Main />}</SafeAreaProvider>;
+  return <SafeAreaProvider>{mustInstall ? <Install /> : pairDemo ? <Demo /> : <Main />}</SafeAreaProvider>;
 }
 
 /** Solo en la demostración: cambia entre los dos teléfonos. */
@@ -62,6 +64,8 @@ function Main() {
   const [link, setLinkState] = useState<Link | null>(null);
   const [stale, setStale] = useState(false);
   const linkRef = useRef<Link | null>(null);
+  const staleRef = useRef(false);
+  staleRef.current = stale;
 
   const setLink = useCallback(async (l: Link | null) => {
     linkRef.current = l;
@@ -94,7 +98,7 @@ function Main() {
       await setLink(null);
       if (l.role === 'partner') {
         await cancelAll();
-        Alert.alert('Ya no están conectados', 'La invitación se canceló o dejó de usarse.');
+        notice('Ya no están conectados', 'La invitación se canceló o dejó de usarse.');
       }
     }
   }, [setLink]);
@@ -104,9 +108,10 @@ function Main() {
     else if (s.configured) {
       setNotifOk(await ensurePermission());
       await reschedule(s, r);
+      if (webApp && !linkRef.current) await setLink(newOwner());
     }
     await syncPair(s, r);
-  }, [syncPair]);
+  }, [syncPair, setLink]);
 
   useEffect(() => {
     // Lo guardado manda: pudo cambiar en segundo plano mientras la app dormía.
@@ -129,7 +134,7 @@ function Main() {
       setNow(new Date());
       // Con la app abierta: la pareja ve el cambio pronto y quien invita ve quién entró.
       const l = linkRef.current;
-      if (AppState.currentState === 'active' && l && (l.role === 'partner' || !l.partner || !live.current.records[dayKey(new Date())])) refresh();
+      if (AppState.currentState === 'active' && l && (l.role === 'partner' || staleRef.current || (l.code && !l.partner) || (l.partner && !live.current.records[dayKey(new Date())]))) refresh();
     }, 20000);
     const off = onNotice(() => { if (linkRef.current) refresh(); });
     return () => {
@@ -150,7 +155,7 @@ function Main() {
     if (!settings) return;
     try {
       const key = dayKey(new Date());
-      const file = keepPhoto(uri, key);
+      const file = await keepPhoto(uri, key);
       if (records[key]?.file) dropPhoto(records[key].file);
       const next = { ...records, [key]: { file, at: Date.now(), due: settings.hour * 60 + settings.minute, verified } };
       setRecords(next);
@@ -159,9 +164,23 @@ function Main() {
       await reschedule(settings, next);
       syncPair(settings, next); // sin esperar: la celebración no depende de la red
     } catch (e) {
-      Alert.alert('No se pudo guardar la foto', String(e));
+      notice('No se pudo guardar la foto', String(e));
       throw e;
     }
+  };
+
+  /** Toque en "activar avisos": pide el permiso o explica dónde se cambia. */
+  const fixNotif = async () => {
+    if (!settings) return;
+    if (!webApp) return void Linking.openSettings();
+    if (blocked()) return notice('Los avisos están bloqueados', 'Actívalos en los ajustes del teléfono, en Notificaciones → Píldora, y vuelve a abrir la app.');
+    await askNotify();
+    await sync(settings, records);
+  };
+  const sendTest = async () => {
+    if (!webApp) { testNotification(); return 'Llega en 5 s'; }
+    if (!link) return 'Sin conexión';
+    try { await testPush(link); return 'Enviado'; } catch (e) { notice('No se pudo enviar', pairMessage(e)); return ''; }
   };
 
   /** La pareja se equivocó: hoy vuelve a estar pendiente y los avisos regresan. */
@@ -173,7 +192,7 @@ function Main() {
     try {
       if (l?.role === 'owner') await setLink((await syncOwner(l, settings, rest, null, wrong.at)).link);
     } catch (e) {
-      if (!isGone(e)) return Alert.alert('No se pudo corregir', pairMessage(e));
+      if (!isGone(e)) return notice('No se pudo corregir', pairMessage(e));
     }
     setRecords(rest);
     await saveRecords(rest);
@@ -194,7 +213,7 @@ function Main() {
     return (
       <>
         <StatusBar style="dark" />
-        <PartnerHome link={link} now={now} notifOk={notifOk} stale={stale} onPhoto={() => setCamera(true)} onLeave={async () => { await setLink(null); await cancelAll(); }} />
+        <PartnerHome link={link} now={now} notifOk={notifOk} onNotif={fixNotif} stale={stale} onPhoto={() => setCamera(true)} onLeave={async () => { await setLink(null); await cancelAll(); }} />
         <Capture
           visible={camera}
           title={`Pastilla ${ownerCell(o, day) + 1} de ${o.name}`}
@@ -209,7 +228,7 @@ function Main() {
               await setLink(l);
               if (l.role === 'partner') schedulePartner(l.owner);
             } catch (e) {
-              Alert.alert('No se pudo registrar', pairMessage(e));
+              notice('No se pudo registrar', pairMessage(e));
               throw e;
             }
           }}
@@ -237,9 +256,9 @@ function Main() {
       <Backdrop tint={mood[tab === 'hoy' ? moodOf(s, records, today, now) : 'wait'].bg} />
       <StatusBar style="dark" />
       <Rise key={tab} from={14} style={{ flex: 1 }}>
-      {tab === 'hoy' && <Home settings={s} records={records} today={today} now={now} notifOk={notifOk} onPhoto={() => setCamera(true)} onDay={setDetail} onDeny={denyTaken} />}
+      {tab === 'hoy' && <Home settings={s} records={records} today={today} now={now} notifOk={notifOk} onNotif={fixNotif} offline={webApp && stale} onPhoto={() => setCamera(true)} onDay={setDetail} onDeny={denyTaken} />}
       {tab === 'calendario' && <Calendar settings={s} records={records} today={today} onDay={setDetail} />}
-      {tab === 'ajustes' && <SettingsScreen settings={s} today={today} notifOk={notifOk} onSave={updateSettings} link={link} onLink={setLink} />}
+      {tab === 'ajustes' && <SettingsScreen settings={s} today={today} notifOk={notifOk} onNotif={fixNotif} onTest={sendTest} onSave={updateSettings} link={link} onLink={setLink} />}
       </Rise>
 
 

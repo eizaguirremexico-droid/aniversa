@@ -1,8 +1,9 @@
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
-import { type Records, type Settings } from './pack';
+import { type Records, type Settings, dayKey } from './pack';
 import { type OwnerView, dueAt } from './pair';
 import { plan } from './plan';
+import { canNotify, clearNotices, onMessage, subscription, webApp } from './web';
 
 const CHANNEL = 'pastilla';
 const PAIR_CHANNEL = 'pareja'; // el servidor usa este mismo nombre
@@ -21,7 +22,7 @@ if (native) {
 }
 
 export const ensurePermission = async (): Promise<boolean> => {
-  if (!native) return true;
+  if (!native) return !webApp || canNotify();
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync(CHANNEL, {
       name: 'Recordatorio de pastilla',
@@ -52,6 +53,7 @@ let chain: Promise<unknown> = Promise.resolve();
 
 /** `keep`: no quita de la pantalla los avisos ya mostrados. */
 export const reschedule = (s: Settings, records: Records, keep?: boolean) => {
+  if (webApp) return keep || !records[dayKey(new Date())] ? Promise.resolve() : clearNotices(); // los programa el servidor
   if (!native || !s.configured) return Promise.resolve();
   const run = async () => {
     await Notifications.cancelAllScheduledNotificationsAsync();
@@ -80,7 +82,7 @@ export const testNotification = async () => {
 
 /** Dirección de este teléfono para recibir avisos. Nula en web, sin permiso o sin cuenta de Expo. */
 export const pushToken = async (): Promise<string | null> => {
-  if (!native) return null;
+  if (!native) return subscription();
   try {
     if (!(await ensurePermission())) return null;
     return (await Notifications.getExpoPushTokenAsync()).data;
@@ -111,7 +113,7 @@ export const cancelAll = async () => { if (native) await Notifications.cancelAll
 
 /** Llama a `f` cuando llega un aviso con la app abierta. */
 export const onNotice = (f: () => void) => {
-  if (!native) return () => {};
+  if (!native) return webApp ? onMessage(f) : () => {};
   // Los avisos invisibles también pasan por aquí.
   const sub = Notifications.addNotificationReceivedListener(f);
   return () => sub.remove();

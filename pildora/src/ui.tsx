@@ -2,10 +2,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, Easing, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, Alert, Animated, Easing, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle, useWindowDimensions } from 'react-native';
 import { color, maxWidth, radius, space, type, type TypeName } from './theme';
 
 export type IconName = keyof typeof Ionicons.glyphMap;
+/** Aviso breve. `Alert` no hace nada en el navegador. */
+export const notice = (title: string, body: string) => (Platform.OS === 'web' ? (globalThis as any).alert(`${title}\n\n${body}`) : Alert.alert(title, body));
+
 export const nativeDriver = Platform.OS !== 'web';
 
 /** Verdadero si la persona pidió reducir el movimiento en su teléfono. */
@@ -72,6 +75,14 @@ export function Backdrop({ tint = color.paper }: { tint?: string }) {
   const calm = useReducedMotion();
   const { width, height } = useWindowDimensions(); // sigue al teléfono si se pliega o gira
   const d = Math.hypot(width, height) * 2.1;
+
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    // La barra de estado y los bordes del navegador siguen el color de la pantalla.
+    const doc = (globalThis as any).document;
+    doc.body.style.backgroundColor = tint;
+    doc.querySelector('meta[name=theme-color]')?.setAttribute('content', tint);
+  }, [tint]);
 
   useEffect(() => {
     if (tint === base) return;

@@ -3,6 +3,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
 import { type Records, type Settings, dayKey } from './pack';
 import { type Link, pairDemo, pairEnabled } from './pair';
+import { dropWebPhoto, keepWebPhoto, loadWebPhotos, webPhotoUri } from './web';
 
 // En la demostración, el mismo navegador hace de los dos teléfonos.
 let phone = '';
@@ -20,10 +21,16 @@ export const defaultSettings = (): Settings => ({
 });
 
 export const loadAll = async (): Promise<{ settings: Settings; records: Records; link: Link | null }> => {
+  // Primero las fotos, que tardan; lo demás se lee al final para no devolver algo viejo.
+  if (Platform.OS === 'web') {
+    const r = await AsyncStorage.getItem(key('records'));
+    await loadWebPhotos(Object.values((r ? JSON.parse(r) : {}) as Records).flatMap((x) => x.file ?? []));
+  }
   const [s, r, l] = await Promise.all((['settings', 'records', 'link'] as const).map((k) => AsyncStorage.getItem(key(k))));
+  const records: Records = r ? JSON.parse(r) : {};
   return {
     settings: s ? { ...defaultSettings(), ...JSON.parse(s) } : defaultSettings(),
-    records: r ? JSON.parse(r) : {},
+    records,
     link: l && pairEnabled ? JSON.parse(l) : null,
   };
 };
@@ -37,11 +44,15 @@ export const saveRecords = (r: Records) => AsyncStorage.setItem(key('records'), 
 const photosDir = () => new Directory(Paths.document, 'fotos');
 
 export const photoUri = (file: string) =>
-  Platform.OS === 'web' || file.includes(':') ? file : new File(photosDir(), file).uri;
+  file.includes(':') ? file : Platform.OS === 'web' ? webPhotoUri(file) : new File(photosDir(), file).uri;
 
 /** Copia la foto recién tomada al almacenamiento permanente y devuelve su nombre. */
-export const keepPhoto = (tmpUri: string, key: string): string => {
-  if (Platform.OS === 'web') return tmpUri;
+export const keepPhoto = async (tmpUri: string, key: string): Promise<string> => {
+  if (Platform.OS === 'web') {
+    const name = `${key}-${Date.now()}.jpg`;
+    await keepWebPhoto(tmpUri, name);
+    return name;
+  }
   const dir = photosDir();
   if (!dir.exists) dir.create({ intermediates: true, idempotent: true });
   const name = `${key}-${Date.now()}.jpg`;
@@ -50,7 +61,8 @@ export const keepPhoto = (tmpUri: string, key: string): string => {
 };
 
 export const dropPhoto = (file: string) => {
-  if (Platform.OS === 'web' || file.includes(':')) return;
+  if (file.includes(':')) return;
+  if (Platform.OS === 'web') return dropWebPhoto(file);
   try {
     const f = new File(photosDir(), file);
     if (f.exists) f.delete();

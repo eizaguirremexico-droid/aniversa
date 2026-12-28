@@ -1,4 +1,5 @@
-// Servidor de "pareja": conecta dos teléfonos con un código de un solo uso.
+// Servidor de la app: conecta dos teléfonos con un código de un solo uso y, en la
+// versión web, manda cada recordatorio (un navegador no puede programarlos solo).
 //
 // Cualquiera de los dos puede registrar la toma. Guarda lo mínimo: los nombres,
 // la hora, qué días toca, la posición en el blíster y quién registró. Nunca
@@ -29,7 +30,17 @@ const name = (v) => {
   if (!s) throw new Fail(400, 'nombre');
   return s;
 };
-const pushToken = (v) => (typeof v === 'string' && /^Expo(nent)?PushToken\[[\w-]{1,100}\]$/.test(v) ? v : null);
+/** Dirección para avisos: la de Expo (app instalada) o la suscripción de un navegador, como texto. */
+const pushToken = (v) => {
+  if (typeof v !== 'string' || v.length > 2000) return null;
+  if (/^Expo(nent)?PushToken\[[\w-]{1,100}\]$/.test(v)) return v;
+  try {
+    const { endpoint, keys } = JSON.parse(v);
+    if (![endpoint, keys.p256dh, keys.auth].every((x) => typeof x === 'string')) return null;
+    return JSON.stringify({ endpoint, keys: { p256dh: keys.p256dh, auth: keys.auth } });
+  } catch { return null; }
+};
+const isWeb = (push) => !!push && push.startsWith('{');
 const int = (v, min, max) => {
   if (!Number.isInteger(v) || v < min || v > max) throw new Fail(400, 'datos');
   return v;
@@ -37,7 +48,7 @@ const int = (v, min, max) => {
 const schedule = (v) => {
   if (!v || !Array.isArray(v.days) || v.days.length > 60 || !v.days.every((d) => DATE.test(d))) throw new Fail(400, 'datos');
   if (!DATE.test(v.start)) throw new Fail(400, 'datos');
-  return { minute: int(v.minute, 0, 1439), tz: int(v.tz, -900, 900), days: v.days, start: v.start, rows: int(v.rows, 1, 4) };
+  return { minute: int(v.minute, 0, 1439), tz: int(v.tz, -900, 900), days: v.days, start: v.start, rows: int(v.rows, 1, 4), ...(v.interval === undefined ? {} : { interval: int(v.interval, 0, 240) }) };
 };
 const take = (v) => {
   if (!DATE.test(v?.day)) throw new Fail(400, 'datos');
@@ -47,7 +58,28 @@ const take = (v) => {
 /** Tomas que registró la pareja, menos las que quien toma la pastilla corrigió. */
 const valid = (o, p) => (p?.takes ?? []).filter((t) => !(o.denied ?? []).includes(t.at));
 
-export function createHandler({ store, push }) {
+/**
+ * Próximo aviso después de `after`: a la hora y luego cada `interval` minutos
+ * hasta medianoche, solo los días de toma que nadie ha registrado.
+ * Sin `interval` (app instalada) o con 0 (aún sin configurar), solo cuenta el de la pareja.
+ */
+export const nextNag = (o, p, after) => {
+  const { days, minute, tz, interval } = o.schedule;
+  const step = (interval ?? 0) * 60000;
+  if (!step && !isWeb(p?.push)) return null;
+  for (const day of days) {
+    const start = Date.parse(`${day}T00:00:00Z`) + tz * 60000;
+    if (start + 1440 * 60000 <= after || o.taken?.day === day || valid(o, p).some((t) => t.day === day)) continue;
+    const due = start + minute * 60000;
+    const n = after < due ? 0 : step ? Math.floor((after - due) / step) + 1 : -1;
+    const at = due + n * step;
+    if (n >= 0 && at < start + 1440 * 60000) return { at, n, day };
+  }
+  return null;
+};
+
+/** `wake(id, cuándo)`: pide que se llame a `tick` a esa hora; `null` lo cancela. */
+export function createHandler({ store, push, wake = () => {} }) {
   const read = async (k) => { const v = await store.get(k); return v ? JSON.parse(v) : null; };
   const write = (k, v, opt = {}) => store.set(k, JSON.stringify(v), { ttl: LINK_TTL, ...opt });
 
@@ -69,20 +101,39 @@ export function createHandler({ store, push }) {
   const notifyTaken = async (id, day, to, msg) => {
     const once = `t:${id}:${day}`;
     if (!(await store.set(once, '1', { ttl: 3 * DAY, nx: true }))) return;
-    try { await push(to, { ...msg, wake: true }); } catch { await store.del(once); }
+    try { await push(to, { ...msg, wake: true }); } catch (e) { if (!e?.gone) await store.del(once); }
+  };
+
+  const offer = async (id, doc) => {
+    let code;
+    do code = newCode(); while (!(await store.set(`c:${code}`, id, { ttl: CODE_TTL, nx: true })));
+    await write(`o:${id}`, { ...doc, code });
+    return { code, expires: Date.now() + CODE_TTL * 1000 };
   };
 
   const ops = {
     /** Quien toma la pastilla crea la invitación. */
     async create(b, ip) {
       await limit(`create:${ip}`, 20);
-      const id = hex(random(16));
-      const token = hex(random(32));
-      const doc = { hash: await hash(token), name: name(b.name), push: pushToken(b.push), schedule: schedule(b.schedule), taken: null };
-      let code;
-      do code = newCode(); while (!(await store.set(`c:${code}`, id, { ttl: CODE_TTL, nx: true })));
-      await write(`o:${id}`, { ...doc, code });
-      return { id, token, code, expires: Date.now() + CODE_TTL * 1000 };
+      // El navegador elige su llave antes de llamar: si se pierde la respuesta,
+      // repetir no deja un registro huérfano mandando avisos.
+      const own = b.id !== undefined;
+      if (own && !(/^[0-9a-f]{32}$/.test(b.id) && /^[0-9a-f]{64}$/.test(b.token))) throw new Fail(400, 'datos');
+      const id = own ? b.id : hex(random(16));
+      const token = own ? b.token : hex(random(32));
+      if (own && (await read(`o:${id}`))) await auth('o', b);
+      const doc = { hash: await hash(token), name: b.name == null ? null : name(b.name), push: pushToken(b.push), schedule: schedule(b.schedule), taken: null, code: null };
+      await write(`o:${id}`, doc);
+      if (!doc.name) return { id, token, code: null, expires: 0 };
+      return { id, token, ...(await offer(id, doc)) };
+    },
+
+    /** Quien ya está registrado (versión web) pide un código para su pareja. */
+    async invite(b, ip) {
+      await limit(`create:${ip}`, 20);
+      const o = await auth('o', b);
+      if (o.code) await store.del(`c:${o.code}`);
+      return offer(b.id, { ...o, name: name(b.name) });
     },
 
     /** La pareja entra con el código, que se gasta al usarse. */
@@ -117,7 +168,7 @@ export function createHandler({ store, push }) {
         if (wrong) await store.del(`t:${b.id}:${wrong.day}`);
       }
       if (p && b.taken) await notifyTaken(b.id, taken.day, p.push, { title: `${o.name} ya se tomó la pastilla`, body: 'Registrada con foto. Hoy ya no hay pendientes.' });
-      return { partner: p ? p.name : null, takes: valid(next, p) };
+      return { partner: p ? p.name : null, code: next.code ?? null, takes: valid(next, p) };
     },
 
     /** La pareja consulta cómo va el día. */
@@ -148,7 +199,19 @@ export function createHandler({ store, push }) {
       const side = b.role === 'owner' ? 'o' : 'p';
       await auth(side, b);
       const o = await read(`o:${b.id}`);
-      await store.del(`o:${b.id}`, `p:${b.id}`, ...(o ? [`c:${o.code}`] : []));
+      await store.del(`p:${b.id}`, ...(o?.code ? [`c:${o.code}`] : []));
+      // En la versión web el registro también lleva los recordatorios: siguen.
+      if (o && o.schedule.interval !== undefined) await write(`o:${b.id}`, { ...o, name: null, code: null });
+      else await store.del(`o:${b.id}`);
+      return {};
+    },
+
+    /** Aviso de prueba, a petición de quien lo recibe. */
+    async test(b) {
+      const me = await auth(b.role === 'partner' ? 'p' : 'o', b);
+      await limit(`test:${b.id}`, 10);
+      if (!me.push) throw new Fail(409, 'sin-permiso');
+      try { await push(me.push, { title: '💊 Prueba', body: 'Así se verán tus recordatorios.' }); } catch { throw new Fail(502, 'aviso'); }
       return {};
     },
   };
@@ -157,18 +220,49 @@ export function createHandler({ store, push }) {
     if ((await store.incr(`r:${k}`, 600)) > max) throw new Fail(429, 'espera');
   };
 
+  const plan = async (id, now = Date.now()) => {
+    const o = await read(`o:${id}`);
+    const next = o && nextNag(o, await read(`p:${id}`), now);
+    await wake(id, next ? next.at : null);
+  };
+
+  /** Manda el aviso que tocaba en `at` y pide el siguiente. */
+  const tick = async (id, at, now = Date.now()) => {
+    const o = await read(`o:${id}`);
+    const p = await read(`p:${id}`);
+    const nag = o && nextNag(o, p, at - 1);
+    if (nag && nag.at === at && now - at < 600000) {
+      const jobs = [];
+      if (o.schedule.interval && o.push) jobs.push(['o', o.push, nag.n === 0
+        ? { title: '💊 Hora de tu pastilla', body: 'Tómala y sube la foto del blíster para apagar los recordatorios.' }
+        : { title: '💊 Falta la foto del blíster', body: `Recordatorio ${nag.n + 1}: no voy a parar hasta que subas la foto.` }]);
+      if (nag.n === 0 && isWeb(p?.push)) jobs.push(['p', p.push, { title: `💊 Hora de la pastilla de ${o.name}`, body: 'Recuérdaselo o toma tú la foto del blíster.' }]);
+      await Promise.all(jobs.map(async ([side, to, msg]) => {
+        try { await push(to, msg); } catch (e) {
+          // Quitó la app o el permiso: esa dirección ya no existe. Otro fallo se cubre con el siguiente aviso.
+          const doc = e?.gone && (await read(`${side}:${id}`));
+          if (doc && doc.push === to) await write(`${side}:${id}`, { ...doc, push: null }, { xx: true });
+        }
+      }));
+    }
+    await plan(id, Math.max(now, at));
+  };
+
   /** `body`: petición ya leída. Devuelve [estado HTTP, respuesta]. */
-  return async function handle(body, ip = 'x') {
+  const handle = async (body, ip = 'x') => {
     try {
       const op = body && Object.hasOwn(ops, body.op) ? ops[body.op] : null;
       if (!op) throw new Fail(400, 'datos');
-      return [200, await op(body, ip)];
+      const out = await op(body, ip);
+      if (body.op !== 'test') await plan(out.id ?? body.id);
+      return [200, out];
     } catch (e) {
       if (e instanceof Fail) return [e.status, { error: e.code }];
       console.error(e);
       return [500, { error: 'servidor' }];
     }
   };
+  return Object.assign(handle, { tick });
 }
 
 /** Almacén en memoria, o sobre cualquier objeto tipo localStorage. */

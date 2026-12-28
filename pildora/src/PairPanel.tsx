@@ -6,6 +6,7 @@ import { ActivityIndicator, Platform, Share, StyleSheet, TextInput, View } from 
 import { pushToken } from './notify';
 import { type Settings } from './pack';
 import { type Link, invite, leave, pairDemo, pairMessage } from './pair';
+import { webApp } from './web';
 import { color, radius, space, type } from './theme';
 import { Button, Press, Rise, Txt, type IconName } from './ui';
 
@@ -41,11 +42,13 @@ export function Fact({ icon, children }: { icon: IconName; children: string }) {
   );
 }
 
+const canShare = Platform.OS !== 'web' || !!(globalThis as any).navigator?.share;
+
 export function PairPanel({ settings, link, onLink, bare }: { settings: Settings; link: Link | null; onLink: (l: Link | null) => Promise<void>; bare?: boolean }) {
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const own = link?.role === 'owner' ? link : null;
+  const own = link?.role === 'owner' && link.code ? link : null;
   const box = bare ? null : p.card;
 
   const run = async (f: () => Promise<Link | null>) => {
@@ -54,7 +57,7 @@ export function PairPanel({ settings, link, onLink, bare }: { settings: Settings
     try { await onLink(await f()); } catch (e) { setErr(pairMessage(e)); }
     setBusy(false);
   };
-  const cut = () => run(async () => { if (own) await leave(own); return null; });
+  const cut = () => run(async () => { return own ? leave(own) : null; });
   const problem = !!err && <Txt v="small" c={color.accent}>{err}</Txt>;
 
   if (!own) {
@@ -67,7 +70,7 @@ export function PairPanel({ settings, link, onLink, bare }: { settings: Settings
         </View>
         <Field testID="pair-name" label="Tu nombre" value={name} onChange={setName} />
         {problem}
-        {busy ? <Busy /> : <Button testID="pair-create" label="Crear invitación" onPress={() => (name.trim() ? run(async () => invite(name, settings, await pushToken())) : setErr('Escribe tu nombre para que sepa quién le invita.'))} />}
+        {busy ? <Busy /> : <Button testID="pair-create" label="Crear invitación" onPress={() => (name.trim() ? run(async () => invite(name, settings, await pushToken(), link)) : setErr('Escribe tu nombre para que sepa quién le invita.'))} />}
       </View>
     );
   }
@@ -99,7 +102,7 @@ export function PairPanel({ settings, link, onLink, bare }: { settings: Settings
       {problem}
       {busy ? <Busy /> : (
         <View style={{ gap: space.lg }}>
-          {!old && Platform.OS !== 'web' && <Button label="Mandar código" onPress={() => { Share.share({ message: `Acompáñame con mi pastilla en Píldora al día. Abre la app, toca “Tengo un código” y escribe ${own.code}. Caduca en 24 horas.` }).catch(() => {}); }} />}
+          {!old && canShare && <Button label="Mandar código" onPress={() => { Share.share({ message: `Acompáñame con mi pastilla en Píldora al día. Abre la app, toca “Tengo un código” y escribe ${own.code}. Caduca en 24 horas.${webApp ? ` ${(globalThis as any).location.origin}` : ''}` }).catch(() => {}); }} />}
           <Quiet testID="pair-cut" label="Cancelar invitación" onPress={cut} />
         </View>
       )}

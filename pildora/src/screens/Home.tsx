@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Linking, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Blister } from '../Blister';
 import {
@@ -27,9 +27,9 @@ export const moodOf = (s: Settings, records: Records, today: string, now: Date):
   return now.getHours() * 60 + now.getMinutes() >= s.hour * 60 + s.minute ? 'due' : 'wait';
 };
 
-type P = { settings: Settings; records: Records; today: string; now: Date; notifOk: boolean; onPhoto: () => void; onDay: (day: string) => void; onDeny: () => void };
+type P = { settings: Settings; records: Records; today: string; now: Date; notifOk: boolean; onNotif: () => void; offline: boolean; onPhoto: () => void; onDay: (day: string) => void; onDeny: () => void };
 
-export function Home({ settings: s, records, today, now, notifOk, onPhoto, onDay, onDeny }: P) {
+export function Home({ settings: s, records, today, now, notifOk, onNotif, offline, onPhoto, onDay, onDeny }: P) {
   const top = useSafeAreaInsets().top;
   const name = moodOf(s, records, today, now);
   const rec = records[today];
@@ -108,11 +108,19 @@ export function Home({ settings: s, records, today, now, notifOk, onPhoto, onDay
   );
   const notes = (
     <>
+      {offline && (
+        <View style={h.note}>
+          <View style={{ flex: 1 }}>
+            <Txt v="title">Sin conexión</Txt>
+            <Txt v="small" c={color.muted}>{rec ? 'Tu foto está guardada. Los avisos paran cuando vuelva el internet.' : 'Los avisos necesitan internet. Reintento sola.'}</Txt>
+          </View>
+        </View>
+      )}
       {!notifOk && (
-        <Press onPress={() => Linking.openSettings()} style={h.note}>
+        <Press testID="notif-on" onPress={onNotif} style={h.note}>
           <View style={{ flex: 1 }}>
             <Txt v="title">Me tienes silenciada</Txt>
-            <Txt v="small" c={color.muted}>Activa los avisos en los ajustes del teléfono.</Txt>
+            <Txt v="small" c={color.muted}>Toca aquí para activar los avisos. Sin ellos no puedo recordarte.</Txt>
           </View>
           <Ionicons name="arrow-forward" size={20} color={color.ink} />
         </Press>
