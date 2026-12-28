@@ -2,9 +2,13 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Directory, File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
 import { type Records, type Settings, dayKey } from './pack';
+import { type Link, pairDemo, pairEnabled } from './pair';
 
-const K_SETTINGS = 'settings.v1';
-const K_RECORDS = 'records.v1';
+// En la demostración, abrir la página con #pareja hace de segundo teléfono.
+const PRE = pairDemo && globalThis.location?.hash === '#pareja' ? 'pareja-tel.' : '';
+const K_SETTINGS = `${PRE}settings.v1`;
+const K_RECORDS = `${PRE}records.v1`;
+const K_LINK = `${PRE}link.v1`;
 
 export const defaultSettings = (): Settings => ({
   configured: false,
@@ -16,15 +20,17 @@ export const defaultSettings = (): Settings => ({
   since: dayKey(new Date()),
 });
 
-export const loadAll = async (): Promise<{ settings: Settings; records: Records }> => {
-  const [s, r] = await Promise.all([AsyncStorage.getItem(K_SETTINGS), AsyncStorage.getItem(K_RECORDS)]);
+export const loadAll = async (): Promise<{ settings: Settings; records: Records; link: Link | null }> => {
+  const [s, r, l] = await Promise.all([K_SETTINGS, K_RECORDS, K_LINK].map((k) => AsyncStorage.getItem(k)));
   return {
     settings: s ? { ...defaultSettings(), ...JSON.parse(s) } : defaultSettings(),
     records: r ? JSON.parse(r) : {},
+    link: l && pairEnabled ? JSON.parse(l) : null,
   };
 };
 
 export const saveSettings = (s: Settings) => AsyncStorage.setItem(K_SETTINGS, JSON.stringify(s));
+export const saveLink = (l: Link | null) => (l ? AsyncStorage.setItem(K_LINK, JSON.stringify(l)) : AsyncStorage.removeItem(K_LINK));
 export const saveRecords = (r: Records) => AsyncStorage.setItem(K_RECORDS, JSON.stringify(r));
 
 // Las fotos se guardan solo en el teléfono. Se guarda el nombre del archivo (no

@@ -1,0 +1,99 @@
+// Conexión con la pareja. Del teléfono solo salen: nombres, hora, qué días
+// toca y si hoy ya se tomó. La foto y el tipo de pastilla nunca se mandan.
+import { createHandler, memoryStore } from '../server/core';
+import { type Records, type Settings, addDays, dayKey, kindOf } from './pack';
+
+const URL = process.env.EXPO_PUBLIC_PAREJA_URL ?? '';
+/** Sin servidor configurado, la función no aparece en la app. */
+export const pairEnabled = !!URL;
+/** Demostración: el "servidor" vive en el navegador y no manda avisos. */
+export const pairDemo = URL === 'demo';
+
+export type Taken = { day: string; at: number };
+export type OwnerView = { name: string; minute: number; tz: number; days: string[]; taken: Taken | null };
+export type Link =
+  | { role: 'owner'; id: string; token: string; name: string; code: string; expires: number; partner: string | null }
+  | { role: 'partner'; id: string; token: string; owner: OwnerView };
+
+export class PairError extends Error {}
+
+const local = pairDemo ? createHandler({ store: memoryStore(globalThis.localStorage), push: async () => {} }) : null;
+
+async function call(op: string, body: object): Promise<any> {
+  let status: number;
+  let out: any;
+  if (local) {
+    [status, out] = await local({ op, ...body });
+  } else {
+    const stop = new AbortController();
+    const t = setTimeout(() => stop.abort(), 10000);
+    try {
+      const r = await fetch(URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op, ...body }), signal: stop.signal });
+      status = r.status;
+      out = await r.json();
+    } catch {
+      throw new PairError('red');
+    } finally {
+      clearTimeout(t);
+    }
+  }
+  if (status !== 200) throw new PairError(out?.error ?? 'servidor');
+  return out;
+}
+
+export const pairMessage = (e: unknown) => {
+  const code = e instanceof PairError ? e.message : '';
+  if (code === 'codigo') return 'Ese código no existe, ya se usó o caducó. Pide uno nuevo.';
+  if (code === 'espera') return 'Fueron demasiados intentos. Espera 10 minutos.';
+  if (code === 'red') return 'No hay conexión. Revisa tu internet e inténtalo otra vez.';
+  return 'Algo falló. Inténtalo otra vez.';
+};
+export const isGone = (e: unknown) => e instanceof PairError && e.message === 'sin-conexion';
+
+/** Los días en que toca pastilla, sin decir de qué tipo es. */
+const schedule = (s: Settings) => {
+  const today = dayKey(new Date());
+  return {
+    minute: s.hour * 60 + s.minute,
+    tz: new Date().getTimezoneOffset(),
+    days: Array.from({ length: 60 }, (_, i) => addDays(today, i)).filter((d) => kindOf(s, d) !== 'rest'),
+  };
+};
+
+export async function invite(name: string, s: Settings, push: string | null): Promise<Link> {
+  const r = await call('create', { name, push, schedule: schedule(s) });
+  return { role: 'owner', name: name.trim(), partner: null, ...r };
+}
+
+export async function join(code: string, name: string, push: string | null): Promise<Link> {
+  const r = await call('join', { code, name, push });
+  return { role: 'partner', ...r };
+}
+
+type Owner = Extract<Link, { role: 'owner' }>;
+type Partner = Extract<Link, { role: 'partner' }>;
+
+/** Manda cómo va el día. Se repite al abrir la app, así que un fallo de red se corrige solo. */
+export async function syncOwner(l: Owner, s: Settings, records: Records, push: string | null): Promise<Link> {
+  const day = dayKey(new Date());
+  const rec = records[day];
+  const { partner } = await call('sync', { id: l.id, token: l.token, push, schedule: schedule(s), taken: rec ? { day, at: rec.at } : null });
+  return { ...l, partner };
+}
+
+export async function fetchOwner(l: Partner, push: string | null): Promise<Link> {
+  const { owner } = await call('state', { id: l.id, token: l.token, push });
+  return { ...l, owner };
+}
+
+export async function leave(l: Link): Promise<void> {
+  try {
+    await call('leave', { role: l.role, id: l.id, token: l.token });
+  } catch (e) {
+    if (!isGone(e)) throw e;
+  }
+}
+
+/** Día de hoy y hora de la pastilla según el teléfono de quien la toma. */
+export const ownerDay = (o: OwnerView, now: Date) => new Date(now.getTime() - o.tz * 60000).toISOString().slice(0, 10);
+export const dueAt = (o: OwnerView, day: string) => Date.parse(`${day}T00:00:00Z`) + (o.minute + o.tz) * 60000;

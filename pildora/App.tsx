@@ -3,14 +3,16 @@ import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Animated, AppState, Image, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ensurePermission, reschedule } from './src/notify';
+import { cancelAll, ensurePermission, onNotice, pushToken, reschedule, schedulePartner } from './src/notify';
 import { ON_TIME, PACKS, type Records, type Settings, addDays, cycleDay, dayKey, delayMin, fmtDay, fmtDur, fmtLong, fmtTime, kindOf, nextPillDay } from './src/pack';
+import { type Link, fetchOwner, isGone, syncOwner } from './src/pair';
 import { Calendar } from './src/screens/Calendar';
 import { Capture } from './src/screens/Capture';
 import { Home, moodOf, streakOf } from './src/screens/Home';
 import { Onboarding } from './src/screens/Onboarding';
+import { PartnerHome } from './src/screens/Partner';
 import { SettingsScreen } from './src/screens/Settings';
-import { dropPhoto, keepPhoto, loadAll, photoUri, saveRecords, saveSettings } from './src/store';
+import { dropPhoto, keepPhoto, loadAll, photoUri, saveLink, saveRecords, saveSettings } from './src/store';
 import { color, mood, radius, shadow, space } from './src/theme';
 import { Backdrop, Chip, Press, Rise, Sheet, Txt, nativeDriver, ui, type IconName } from './src/ui';
 
@@ -39,15 +41,50 @@ function Main() {
   const today = dayKey(now);
   const live = useRef({ settings, records });
   live.current = { settings, records };
+  const [link, setLinkState] = useState<Link | null>(null);
+  const [stale, setStale] = useState(false);
+  const linkRef = useRef<Link | null>(null);
 
-  const sync = useCallback(async (s: Settings, r: Records) => {
-    if (!s.configured) return;
-    setNotifOk(await ensurePermission());
-    await reschedule(s, r);
+  const setLink = useCallback(async (l: Link | null) => {
+    linkRef.current = l;
+    setLinkState(l);
+    await saveLink(l);
   }, []);
 
+  /** Pone al día la conexión con la pareja, del lado que toque. Sin red, se reintenta sola. */
+  const syncPair = useCallback(async (s: Settings, r: Records) => {
+    const l = linkRef.current;
+    if (!l) return;
+    try {
+      const next = l.role === 'owner' ? await syncOwner(l, s, r, await pushToken()) : await fetchOwner(l, await pushToken());
+      if (linkRef.current?.id !== l.id) return; // se desconectó mientras tanto
+      await setLink(next);
+      setStale(false);
+      if (next.role === 'partner') await schedulePartner(next.owner);
+    } catch (e) {
+      if (linkRef.current?.id !== l.id) return;
+      if (!isGone(e)) return setStale(true);
+      await setLink(null);
+      if (l.role === 'partner') {
+        await cancelAll();
+        Alert.alert('Ya no están conectados', 'La invitación se canceló o dejó de usarse.');
+      }
+    }
+  }, [setLink]);
+
+  const sync = useCallback(async (s: Settings, r: Records) => {
+    if (linkRef.current?.role === 'partner') setNotifOk(await ensurePermission());
+    else if (s.configured) {
+      setNotifOk(await ensurePermission());
+      await reschedule(s, r);
+    }
+    await syncPair(s, r);
+  }, [syncPair]);
+
   useEffect(() => {
-    loadAll().then(({ settings: s, records: r }) => {
+    loadAll().then(({ settings: s, records: r, link: l }) => {
+      linkRef.current = l;
+      setLinkState(l);
       setSettings(s);
       setRecords(r);
       sync(s, r);
@@ -59,12 +96,20 @@ function Main() {
       const { settings: s, records: r } = live.current;
       if (s) sync(s, r);
     });
-    const tick = setInterval(() => setNow(new Date()), 20000);
+    const refresh = () => { const { settings: s, records: r } = live.current; if (s) syncPair(s, r); };
+    const tick = setInterval(() => {
+      setNow(new Date());
+      // Con la app abierta: la pareja ve el cambio pronto y quien invita ve quién entró.
+      const l = linkRef.current;
+      if (AppState.currentState === 'active' && l && (l.role === 'partner' || !l.partner)) refresh();
+    }, 20000);
+    const off = onNotice(() => { if (linkRef.current) refresh(); });
     return () => {
+      off();
       sub.remove();
       clearInterval(tick);
     };
-  }, [sync]);
+  }, [sync, syncPair]);
 
   const updateSettings = async (s: Settings) => {
     setSettings(s);
@@ -83,6 +128,7 @@ function Main() {
       setNow(new Date());
       await saveRecords(next);
       await reschedule(settings, next);
+      syncPair(settings, next); // sin esperar: la celebración no depende de la red
     } catch (e) {
       Alert.alert('No se pudo guardar la foto', String(e));
       throw e;
@@ -95,11 +141,19 @@ function Main() {
   }, [tab, slide]);
 
   if (!settings) return <View style={{ flex: 1, backgroundColor: color.paper }} />;
+  if (link?.role === 'partner') {
+    return (
+      <>
+        <StatusBar style="dark" />
+        <PartnerHome link={link} now={now} notifOk={notifOk} stale={stale} onLeave={async () => { await setLink(null); await cancelAll(); }} />
+      </>
+    );
+  }
   if (!settings.configured) {
     return (
       <>
         <StatusBar style="dark" />
-        <Onboarding initial={settings} today={today} onDone={updateSettings} />
+        <Onboarding initial={settings} today={today} link={link} onLink={async (l) => { await setLink(l); if (l?.role === 'partner') await sync(settings, records); }} onDone={updateSettings} />
       </>
     );
   }
@@ -117,7 +171,7 @@ function Main() {
       <Rise key={tab} from={14} style={{ flex: 1 }}>
       {tab === 'hoy' && <Home settings={s} records={records} today={today} now={now} notifOk={notifOk} onPhoto={() => setCamera(true)} onDay={setDetail} />}
       {tab === 'calendario' && <Calendar settings={s} records={records} today={today} onDay={setDetail} />}
-      {tab === 'ajustes' && <SettingsScreen settings={s} today={today} notifOk={notifOk} onSave={updateSettings} />}
+      {tab === 'ajustes' && <SettingsScreen settings={s} today={today} notifOk={notifOk} onSave={updateSettings} link={link} onLink={setLink} />}
       </Rise>
 
 

@@ -53,3 +53,19 @@ Dirección de arte: color pleno. Cada pantalla es un solo color plano que dice e
 La app revisa la foto en el propio teléfono, sin internet ni modelos (`src/grid.ts`, `src/vision.ts`). En la cámara aparece una rejilla de círculos: se pone cada pastilla dentro de un círculo y el de hoy va en amarillo. Al disparar, la app recorta esa zona y mira cada casilla: una pastilla es un disco liso (blanco o verde); un hueco es aluminio roto u oscuro. La toma cuenta como verificada si la casilla de hoy está vacía y las pastillas que siguen se ven. Si no lo logra en dos intentos, deja registrar "sin verificar" para que los avisos nunca se queden sonando por un fallo de lectura. Las fotos elegidas de la galería (solo en web) se guardan sin verificar.
 
 Límites: está probado con una sola foto real de un blíster de 21+7; otras marcas, luces o ángulos pueden necesitar ajustar los umbrales de `src/grid.ts`. Comprueba que la pastilla salió del blíster, no que se tomó.
+
+## Pareja
+
+Quien toma la pastilla invita con un código de un solo uso (al final de la configuración o en Ajustes); su pareja entra con "Tengo un código". La pareja recibe un recordatorio diario a esa hora y un aviso cuando se registra la foto. Cualquiera de los dos puede cortar la conexión, y entonces se borra del servidor sin avisar al otro.
+
+- `server/`: servidor sin dependencias. Guarda nombres, hora, zona horaria, próximos días de toma, la última toma y la dirección para avisos. No recibe la foto ni el tipo de pastilla. Se borra tras 90 días sin uso. Pruebas: `cd server && npm test`. Local: `npm run dev`.
+- `src/pair.ts`: cliente. El recordatorio de la pareja se programa en su propio teléfono; el aviso de "ya la tomó" sale del servidor. Si no hay red al registrar, se manda la próxima vez que se abra la app.
+
+La función solo aparece si se compila con `EXPO_PUBLIC_PAREJA_URL`. Para activarla en producción:
+
+1. Crear una base Redis en Upstash.
+2. Desplegar `pildora/server` como proyecto propio en Vercel, con `UPSTASH_REDIS_REST_URL` y `UPSTASH_REDIS_REST_TOKEN`. La dirección es `https://<proyecto>/api`.
+3. Poner esa dirección en `EXPO_PUBLIC_PAREJA_URL` en `eas.json`.
+4. Correr `npx eas-cli init` (da el identificador que necesitan los avisos entre teléfonos).
+
+Con `EXPO_PUBLIC_PAREJA_URL=demo` el servidor se simula en el navegador: la página normal es un teléfono y la misma página con `#pareja` es el otro.

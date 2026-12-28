@@ -1,9 +1,11 @@
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import { type Records, type Settings } from './pack';
+import { type OwnerView, dueAt } from './pair';
 import { plan } from './plan';
 
 const CHANNEL = 'pastilla';
+const PAIR_CHANNEL = 'pareja'; // el servidor usa este mismo nombre
 const native = Platform.OS !== 'web';
 
 if (native) {
@@ -27,6 +29,7 @@ export const ensurePermission = async (): Promise<boolean> => {
       vibrationPattern: [0, 400, 200, 400],
       lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
     });
+    await Notifications.setNotificationChannelAsync(PAIR_CHANNEL, { name: 'Pareja', importance: Notifications.AndroidImportance.HIGH });
   }
   let p = await Notifications.getPermissionsAsync();
   if (!p.granted && p.canAskAgain) p = await Notifications.requestPermissionsAsync();
@@ -72,4 +75,42 @@ export const testNotification = async () => {
     content: { title: '💊 Prueba', body: 'Así se verán tus recordatorios.', sound: true },
     trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 5, channelId: CHANNEL },
   });
+};
+
+/** Dirección de este teléfono para recibir avisos. Nula en web, sin permiso o sin cuenta de Expo. */
+export const pushToken = async (): Promise<string | null> => {
+  if (!native) return null;
+  try {
+    if (!(await ensurePermission())) return null;
+    return (await Notifications.getExpoPushTokenAsync()).data;
+  } catch {
+    return null;
+  }
+};
+
+/** Teléfono de la pareja: un recordatorio por cada día que toca, sin insistir. */
+export const schedulePartner = (o: OwnerView) => {
+  if (!native) return Promise.resolve();
+  const run = async () => {
+    await Notifications.cancelAllScheduledNotificationsAsync();
+    for (const day of o.days) {
+      const date = dueAt(o, day);
+      if (date <= Date.now() || o.taken?.day === day) continue;
+      await Notifications.scheduleNotificationAsync({
+        content: { title: `💊 Hora de la pastilla de ${o.name}`, body: 'Recuérdaselo. Te aviso cuando la registre.', sound: true },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date, channelId: PAIR_CHANNEL },
+      });
+    }
+  };
+  chain = chain.then(run, run);
+  return chain;
+};
+
+export const cancelAll = async () => { if (native) await Notifications.cancelAllScheduledNotificationsAsync(); };
+
+/** Llama a `f` cuando llega un aviso con la app abierta. */
+export const onNotice = (f: () => void) => {
+  if (!native) return () => {};
+  const sub = Notifications.addNotificationReceivedListener(f);
+  return () => sub.remove();
 };

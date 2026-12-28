@@ -5,13 +5,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IntervalEditor, PackEditor, PillEditor, TimeEditor } from '../editors';
 import { testNotification } from '../notify';
 import { PACKS, type Settings, cycleDay, fmtTime } from '../pack';
+import { type Link, pairEnabled } from '../pair';
+import { PairPanel } from '../PairPanel';
 import { color, space } from '../theme';
 import { Press, Sheet, Txt, ui } from '../ui';
 
-type Key = 'time' | 'interval' | 'pack' | 'pill';
-const TITLES: Record<Key, string> = { time: 'Hora de la pastilla', interval: 'Insistir cada…', pack: 'Tipo de blíster', pill: 'Pastilla de hoy' };
+type Key = 'time' | 'interval' | 'pack' | 'pill' | 'pair';
+const TITLES: Record<Key, string> = { time: 'Hora de la pastilla', interval: 'Insistir cada…', pack: 'Tipo de blíster', pill: 'Pastilla de hoy', pair: 'Tu pareja' };
 
-export function SettingsScreen({ settings: s, today, notifOk, onSave }: { settings: Settings; today: string; notifOk: boolean; onSave: (s: Settings) => void }) {
+export function SettingsScreen({ settings: s, today, notifOk, onSave, link, onLink }: { link: Link | null; onLink: (l: Link | null) => Promise<void>; settings: Settings; today: string; notifOk: boolean; onSave: (s: Settings) => void }) {
   const top = useSafeAreaInsets().top;
   const [open, setOpen] = useState<Key | null>(null);
   const [sent, setSent] = useState(false);
@@ -35,6 +37,12 @@ export function SettingsScreen({ settings: s, today, notifOk, onSave }: { settin
         <Row label="Pastilla de hoy" value={`nº ${cycleDay(s, today) + 1}`} onPress={() => setOpen('pill')} sep />
       </Group>
 
+      {pairEnabled && (
+        <Group title="Pareja">
+          <Row label="Acompañamiento" value={link?.role !== 'owner' ? 'Invitar' : (link.partner ?? 'Esperando')} onPress={() => setOpen('pair')} />
+        </Group>
+      )}
+
       <Group title="Avisos">
         <Row label="Permiso" value={notifOk ? 'Activado' : 'Apagado'} onPress={() => Linking.openSettings()} />
         <Row label="Enviar uno de prueba" value={sent ? 'Llega en 5 s' : ''} sep onPress={() => { testNotification(); setSent(true); setTimeout(() => setSent(false), 6000); }} />
@@ -44,11 +52,12 @@ export function SettingsScreen({ settings: s, today, notifOk, onSave }: { settin
         Esta app solo es un recordatorio y no sustituye la orientación médica. Si olvidas una pastilla, sigue el instructivo de tu anticonceptivo o consulta a tu médico.
       </Txt>
 
-      <Sheet visible={!!open} title={open ? TITLES[open] : ''} onClose={() => setOpen(null)}>
+      <Sheet visible={!!open} title={open ? TITLES[open] : ''} onClose={() => setOpen(null)} action={open === 'pair' ? 'Cerrar' : 'Listo'}>
         {open === 'time' && <TimeEditor {...ed} />}
         {open === 'interval' && <IntervalEditor {...ed} />}
         {open === 'pack' && <PackEditor {...ed} />}
         {open === 'pill' && <PillEditor {...ed} />}
+        {open === 'pair' && <PairPanel settings={s} link={link} onLink={onLink} bare />}
       </Sheet>
     </ScrollView>
   );

@@ -2,7 +2,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, Easing, Modal, Platform, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle, useWindowDimensions } from 'react-native';
 import { color, maxWidth, radius, space, type, type TypeName } from './theme';
 
 export type IconName = keyof typeof Ionicons.glyphMap;
@@ -160,6 +160,7 @@ export function Bubble({ name, bg = color.fill, fg = color.ink, size = 40 }: { n
 export function Sheet({ visible, title, onClose, children, action = 'Listo' }: { visible: boolean; title: string; onClose: () => void; children: ReactNode; action?: string | null }) {
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
       <Pressable style={ui.backdrop} onPress={onClose} />
       <View style={ui.sheet}>
         <View style={ui.grabber} />
@@ -167,6 +168,7 @@ export function Sheet({ visible, title, onClose, children, action = 'Listo' }: {
         {children}
         {action && <Button label={action} onPress={onClose} style={{ marginTop: space.xl }} />}
       </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

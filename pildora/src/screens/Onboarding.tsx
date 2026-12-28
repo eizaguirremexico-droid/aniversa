@@ -4,21 +4,28 @@ import { Mascot } from '../Mascot';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IntervalEditor, PackEditor, PillEditor, TimeEditor } from '../editors';
 import { type Settings } from '../pack';
+import { type Link, pairEnabled } from '../pair';
+import { PairPanel, Quiet } from '../PairPanel';
 import { color, maxWidth, mood, radius, space } from '../theme';
 import { Backdrop, Button, IconBtn, Rise, Txt, ui } from '../ui';
+import { Join } from './Partner';
 
 const STEPS = [
   { title: '¿A qué hora tomas tu pastilla?', sub: 'Te aviso todos los días a esa hora.', Editor: TimeEditor },
   { title: '¿Cómo es tu blíster?', sub: 'Para saber qué días toca pastilla, placebo o descanso.', Editor: PackEditor },
   { title: '¿Qué pastilla te toca hoy?', sub: 'Así el blíster de la app queda igual al tuyo.', Editor: PillEditor },
   { title: 'Si no hay foto, insisto cada…', sub: 'La única forma de apagar los avisos es la foto del blíster.', Editor: IntervalEditor },
+  ...(pairEnabled ? [{ title: '¿Quieres que tu pareja te acompañe?', sub: 'Es opcional. También puedes invitarla después, en Ajustes.', Editor: null }] : []),
 ];
 
 /** Bienvenida + una pregunta por pantalla. */
-export function Onboarding({ initial, today, onDone }: { initial: Settings; today: string; onDone: (s: Settings) => void }) {
+export function Onboarding({ initial, today, link, onLink, onDone }: { initial: Settings; today: string; link: Link | null; onLink: (l: Link | null) => Promise<void>; onDone: (s: Settings) => void }) {
   const insets = useSafeAreaInsets();
   const [i, setI] = useState(-1);
   const [d, setD] = useState(initial);
+  const [joining, setJoining] = useState(false);
+
+  if (joining) return <Join onBack={() => setJoining(false)} onLink={onLink} />;
 
   if (i < 0) {
     return (
@@ -36,6 +43,7 @@ export function Onboarding({ initial, today, onDone }: { initial: Settings; toda
         <Rise delay={280} from={30} style={o.inner}>
           <Button label="Empezar" onPress={() => setI(0)} />
           <Txt v="small" c={color.muted} center style={{ marginTop: space.md }}>Son cuatro preguntas. Tus fotos no salen del teléfono.</Txt>
+          {pairEnabled && <Quiet testID="have-code" label="Tengo un código" onPress={() => setJoining(true)} />}
         </Rise>
       </View>
     );
@@ -53,19 +61,20 @@ export function Onboarding({ initial, today, onDone }: { initial: Settings; toda
         </View>
         <Txt v="chip" c={color.muted}>{i + 1}/{STEPS.length}</Txt>
       </View>
-      <ScrollView contentContainerStyle={[ui.page, { paddingTop: space.md, paddingBottom: space.xxl }]} showsVerticalScrollIndicator={false}>
+      <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={[ui.page, { paddingTop: space.md, paddingBottom: space.xxl }]} showsVerticalScrollIndicator={false}>
         <Rise key={`t${i}`} from={22} style={{ gap: space.md }}>
           <Txt v="h1">{title}</Txt>
           <Txt v="body" c={color.muted} style={{ marginTop: -space.sm, marginBottom: space.xs }}>{sub}</Txt>
         </Rise>
         <Rise key={`e${i}`} delay={90} from={30} style={{ gap: space.md }}>
-          <Editor value={d} today={today} onChange={(patch) => setD({ ...d, ...patch })} />
+          {Editor ? <Editor value={d} today={today} onChange={(patch) => setD({ ...d, ...patch })} /> : <PairPanel settings={d} link={link} onLink={onLink} />}
         </Rise>
       </ScrollView>
       <View style={[o.footer, { paddingBottom: insets.bottom + space.md }]}>
         <Button
-          label={last ? 'Activar recordatorios' : 'Continuar'}
-                    onPress={() => (last ? onDone({ ...d, configured: true, since: today }) : setI(i + 1))}
+          label={!last ? 'Continuar' : !Editor && !link ? 'Seguir sin invitar' : 'Activar recordatorios'}
+          tone={!Editor && !link ? 'ghost' : 'ink'}
+          onPress={() => (last ? onDone({ ...d, configured: true, since: today }) : setI(i + 1))}
         />
       </View>
     </View>
