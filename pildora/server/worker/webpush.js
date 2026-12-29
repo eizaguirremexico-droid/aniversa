@@ -44,8 +44,8 @@ export async function webPush(sub, msg, { keys, contact, testHost }) {
   if (!(url.protocol === 'https:' && HOSTS.test(url.hostname)) && url.host !== testHost) throw Object.assign(new Error('destino'), { gone: true });
   const r = await fetch(url, {
     method: 'POST',
-    headers: { Authorization: await vapid(keys, url.origin, contact), 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: '600', Urgency: 'high' },
-    body: await encrypt(sub.keys, JSON.stringify(msg)),
+    headers: { Authorization: await vapid(keys, url.origin, contact), 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: String(msg.ttl ?? 600), Urgency: 'high' },
+    body: await encrypt(sub.keys, JSON.stringify({ title: msg.title, body: msg.body, seen: msg.seen })),
   });
   if (r.ok) return;
   console.error('aviso', url.hostname, r.status, (await r.text()).slice(0, 200));

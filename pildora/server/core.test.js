@@ -205,6 +205,25 @@ test('web: la prueba llega a los dos, la pida quien la pida', async () => {
   }
 });
 
+test('web: distingue un aviso enviado de uno que llegó', async () => {
+  const msgs = [];
+  let down = false;
+  const h = createHandler({ store: memoryStore(), push: async (to, m) => { if (down) throw new Error('aviso 403'); msgs.push(m); } });
+  await h({ op: 'create', ...KEY, push: WEB('ella'), schedule: web() });
+  const ask = async () => (await h({ op: 'receipt', role: 'owner', ...KEY }))[1].me;
+  assert.equal(await ask(), null);
+  await h({ op: 'test', role: 'owner', ...KEY });
+  assert.equal((await ask()).seen, null);
+  await h({ op: 'seen', n: 'f'.repeat(24) }); // inventada
+  assert.equal((await ask()).seen, null);
+  await h({ op: 'seen', n: msgs[0].seen });
+  assert.ok((await ask()).seen);
+  down = true;
+  await h({ op: 'test', role: 'owner', ...KEY });
+  assert.equal((await ask()).failed, 'aviso 403');
+  assert.equal((await h({ op: 'receipt', role: 'owner', id: KEY.id, token: 'x' }))[0], 404);
+});
+
 test('web: las pruebas de uno no bloquean las del otro', async () => {
   const { h } = clock();
   await h({ op: 'create', ...KEY, push: WEB('ella'), schedule: web() });

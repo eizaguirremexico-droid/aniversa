@@ -96,7 +96,7 @@ export class Hub extends DurableObject {
     if (!to) return;
     if (to.startsWith('{')) {
       this.origin ??= await this.ctx.storage.get('origin');
-      return webPush(JSON.parse(to), { title: msg.title, body: msg.body }, { keys: await this.keys(), contact: this.origin, testHost: this.env.TEST_PUSH_HOST });
+      return webPush(JSON.parse(to), msg, { keys: await this.keys(), contact: this.origin, testHost: this.env.TEST_PUSH_HOST });
     }
     // App instalada: servicio de Expo. El segundo mensaje, invisible, la despierta para apagar sus recordatorios.
     const msgs = [{ to, title: msg.title, body: msg.body, sound: 'default', priority: 'high', channelId: 'pareja' }];

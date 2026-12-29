@@ -67,7 +67,10 @@ export const newOwner = (): Link => {
   const hex = (n: number) => [...crypto.getRandomValues(new Uint8Array(n))].map((x) => x.toString(16).padStart(2, '0')).join('');
   return { role: 'owner', id: hex(16), token: hex(32), name: '', code: null, expires: 0, partner: null };
 };
-export const testPush = (l: Link): Promise<{ other: { name: string; sent: boolean } | null }> => call('test', { role: l.role, id: l.id, token: l.token });
+/** `seen`: el teléfono lo mostró. `failed`: el servicio de avisos lo rechazó. */
+export type Receipt = { at: number; seen: number | null; failed: string | null } | null;
+export const receipts = (l: Link): Promise<{ me: Receipt; other: Receipt }> => call('receipt', { role: l.role, id: l.id, token: l.token });
+export const testPush = (l: Link): Promise<{ at: number; other: { name: string; sent: boolean } | null }> => call('test', { role: l.role, id: l.id, token: l.token });
 
 const schedule = (s: Settings, records?: Records) => {
   const today = dayKey(new Date());

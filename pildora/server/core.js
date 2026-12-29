@@ -108,11 +108,29 @@ export function createHandler({ store, push, wake = () => {} }) {
     return { name: o.name, ...s, ...(done ? { done } : {}), taken };
   };
 
+  /**
+   * Manda un aviso y anota si salió. El navegador que lo muestra lo confirma con
+   * `seen`, así se distingue "enviado" de "llegó". La app instalada no confirma.
+   */
+  const send = async (side, id, to, msg) => {
+    if (!isWeb(to)) return push(to, msg);
+    const n = hex(random(12));
+    const note = { n, at: Date.now(), seen: null, failed: null };
+    const save = (x) => store.set(`s:${side}:${id}`, JSON.stringify(x), { ttl: 2 * DAY });
+    await store.set(`a:${n}`, `${side}:${id}`, { ttl: DAY });
+    await save(note);
+    try { await push(to, { ...msg, seen: n }); } catch (e) { await save({ ...note, failed: String(e?.message ?? e) }); throw e; }
+  };
+  const receipt = async (side, id) => {
+    const r = await read(`s:${side}:${id}`);
+    return r && { at: r.at, seen: r.seen, failed: r.failed };
+  };
+
   /** Avisa al otro una sola vez por día, lo registre quien lo registre. Si falla, se reintenta. */
-  const notifyTaken = async (id, day, to, msg) => {
+  const notifyTaken = async (id, day, side, to, msg) => {
     const once = `t:${id}:${day}`;
     if (!(await store.set(once, '1', { ttl: 3 * DAY, nx: true }))) return;
-    try { await push(to, { ...msg, wake: true }); } catch (e) { if (!e?.gone) await store.del(once); }
+    try { await send(side, id, to, { ...msg, wake: true, ttl: 3600 }); } catch (e) { if (!e?.gone) await store.del(once); }
   };
 
   const offer = async (id, doc) => {
@@ -167,7 +185,7 @@ export function createHandler({ store, push, wake = () => {} }) {
         await store.del(`o:${b.quit.id}`, `p:${b.quit.id}`, ...(old.code ? [`c:${old.code}`] : []));
         await plan(b.quit.id);
       }
-      await push(owner.push, { title: `${who} ya está contigo`, body: 'Le avisaré a la hora de tu pastilla y cuando la registres.' }).catch(() => {});
+      await send('o', id, owner.push, { title: `${who} ya está contigo`, body: 'Le avisaré a la hora de tu pastilla y cuando la registres.' }).catch(() => {});
       return { id, token, owner: view(owner, null) };
     },
 
@@ -188,7 +206,7 @@ export function createHandler({ store, push, wake = () => {} }) {
         const wrong = (p.takes ?? []).find((t) => t.at === b.deny);
         if (wrong) await store.del(`t:${b.id}:${wrong.day}`);
       }
-      if (p && b.taken) await notifyTaken(b.id, taken.day, p.push, { title: `${o.name} ya se tomó la pastilla`, body: 'Registrada con foto. Hoy ya no hay pendientes.' });
+      if (p && b.taken) await notifyTaken(b.id, taken.day, 'p', p.push, { title: `${o.name} ya se tomó la pastilla`, body: 'Registrada con foto. Hoy ya no hay pendientes.' });
       return { partner: p ? p.name : null, code: next.code ?? null, takes: valid(next, p) };
     },
 
@@ -211,7 +229,7 @@ export function createHandler({ store, push, wake = () => {} }) {
       if (!o.schedule.days.includes(t.day)) throw new Fail(400, 'dia');
       const next = { ...p, takes: [...(p.takes ?? []).filter((x) => x.day !== t.day), t].slice(-30) };
       await write(`p:${b.id}`, next, { xx: true });
-      await notifyTaken(b.id, t.day, o.push, { title: `${p.name} registró tu pastilla`, body: 'Si no fue así, abre la app y corrígelo.' });
+      await notifyTaken(b.id, t.day, 'o', o.push, { title: `${p.name} registró tu pastilla`, body: 'Si no fue así, abre la app y corrígelo.' });
       return { owner: view(o, next) };
     },
 
@@ -234,11 +252,27 @@ export function createHandler({ store, push, wake = () => {} }) {
       const other = await read(`${mine === 'p' ? 'o' : 'p'}:${b.id}`);
       await limit(`test:${mine}:${b.id}`, 15, 60, 'momento'); // cada quien su cuenta: las pruebas de uno no bloquean al otro
       if (!me.push) throw new Fail(409, 'sin-permiso');
-      try { await push(me.push, { title: '💊 Prueba', body: 'Así se verán tus recordatorios.' }); } catch { throw new Fail(502, 'aviso'); }
-      if (!other) return { other: null };
+      const at = Date.now();
+      try { await send(mine, b.id, me.push, { title: '💊 Prueba', body: 'Así se verán tus recordatorios.' }); } catch { throw new Fail(502, 'aviso'); }
+      if (!other) return { at, other: null };
       let sent = !!other.push;
-      if (sent) await push(other.push, { title: `💊 Prueba de ${me.name}`, body: 'Están conectados y los avisos te llegan bien.' }).catch(() => { sent = false; });
-      return { other: { name: other.name, sent } };
+      if (sent) await send(mine === 'p' ? 'o' : 'p', b.id, other.push, { title: `💊 Prueba de ${me.name}`, body: 'Están conectados y los avisos te llegan bien.' }).catch(() => { sent = false; });
+      return { at, other: { name: other.name, sent } };
+    },
+
+    /** Un teléfono confirma que mostró el aviso. La clave viene cifrada dentro del aviso. */
+    async seen(b) {
+      const k = /^[0-9a-f]{24}$/.test(b.n) ? await store.getdel(`a:${b.n}`) : null;
+      const r = k && (await read(`s:${k}`));
+      if (r?.n === b.n) await store.set(`s:${k}`, JSON.stringify({ ...r, seen: Date.now() }), { ttl: 2 * DAY });
+      return {};
+    },
+
+    /** Cómo le fue al último aviso de cada teléfono. */
+    async receipt(b) {
+      const mine = b.role === 'partner' ? 'p' : 'o';
+      await auth(mine, b);
+      return { me: await receipt(mine, b.id), other: await receipt(mine === 'p' ? 'o' : 'p', b.id) };
     },
   };
 
@@ -259,12 +293,13 @@ export function createHandler({ store, push, wake = () => {} }) {
     const nag = o && nextNag(o, p, at - 1);
     if (nag && nag.at === at && now - at < 600000) {
       const jobs = [];
+      const ttl = Math.max(10, o.schedule.interval ?? 0) * 60; // si el teléfono no tiene señal, espera hasta el siguiente
       if (o.schedule.interval && o.push) jobs.push(['o', o.push, nag.n === 0
-        ? { title: '💊 Hora de tu pastilla', body: 'Tómala y sube la foto del blíster para apagar los recordatorios.' }
-        : { title: '💊 Falta la foto del blíster', body: `Recordatorio ${nag.n + 1}: no voy a parar hasta que subas la foto.` }]);
-      if (nag.n === 0 && isWeb(p?.push)) jobs.push(['p', p.push, { title: `💊 Hora de la pastilla de ${o.name}`, body: 'Recuérdaselo o toma tú la foto del blíster.' }]);
+        ? { ttl, title: '💊 Hora de tu pastilla', body: 'Tómala y sube la foto del blíster para apagar los recordatorios.' }
+        : { ttl, title: '💊 Falta la foto del blíster', body: `Recordatorio ${nag.n + 1}: no voy a parar hasta que subas la foto.` }]);
+      if (nag.n === 0 && isWeb(p?.push)) jobs.push(['p', p.push, { ttl: 3600, title: `💊 Hora de la pastilla de ${o.name}`, body: 'Recuérdaselo o toma tú la foto del blíster.' }]);
       await Promise.all(jobs.map(async ([side, to, msg]) => {
-        try { await push(to, msg); } catch (e) {
+        try { await send(side, id, to, msg); } catch (e) {
           // Quitó la app o el permiso: esa dirección ya no existe. Otro fallo se cubre con el siguiente aviso.
           const doc = e?.gone && (await read(`${side}:${id}`));
           if (doc && doc.push === to) await write(`${side}:${id}`, { ...doc, push: null }, { xx: true });
@@ -280,7 +315,7 @@ export function createHandler({ store, push, wake = () => {} }) {
       const op = body && Object.hasOwn(ops, body.op) ? ops[body.op] : null;
       if (!op) throw new Fail(400, 'datos');
       const out = await op(body, ip);
-      if (body.op !== 'test') await plan(out.id ?? body.id);
+      if (!['test', 'seen', 'receipt'].includes(body.op)) await plan(out.id ?? body.id);
       return [200, out];
     } catch (e) {
       if (e instanceof Fail) return [e.status, { error: e.code }];

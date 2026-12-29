@@ -3,10 +3,10 @@ import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, AppState, Image, Linking, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { askNotify, blocked, inBrowser, update, webApp } from './src/web';
+import { askNotify, blocked, inBrowser, soundHelp, update, webApp } from './src/web';
 import { cancelAll, ensurePermission, onNotice, pushToken, reschedule, schedulePartner, testNotification } from './src/notify';
 import { ON_TIME, PACKS, type Records, type Settings, addDays, cycleDay, dayKey, delayMin, fmtDay, fmtDur, fmtLong, fmtTime, kindOf, nextPillDay } from './src/pack';
-import { type Link, dueAt, fetchOwner, isGone, newOwner, ownerCell, ownerDay, pairDemo, pairMessage, syncOwner, takeFor, testPush } from './src/pair';
+import { type Link, dueAt, fetchOwner, isGone, newOwner, ownerCell, ownerDay, pairDemo, pairMessage, receipts, syncOwner, takeFor, testPush } from './src/pair';
 import { Calendar } from './src/screens/Calendar';
 import { Capture } from './src/screens/Capture';
 import { Home, moodOf, streakOf } from './src/screens/Home';
@@ -198,10 +198,20 @@ function Main() {
     if (!webApp) { testNotification(); return 'Llega en 5 s'; }
     if (!link) return 'Sin conexión';
     try {
-      const { other } = await testPush(link);
-      if (!other) return 'Enviado';
+      const { at, other } = await testPush(link);
+      // Espera a que los teléfonos confirmen que lo mostraron.
+      const got = { me: false, other: !other?.sent };
+      for (let i = 0; i < 8 && !(got.me && got.other); i++) {
+        await new Promise((ok) => setTimeout(ok, 1500));
+        const r = await receipts(link);
+        got.me ||= !!r.me?.seen && r.me.at >= at;
+        got.other ||= !!r.other?.seen && r.other.at >= at;
+      }
+      if (!got.me) { notice('Salió, pero tu teléfono no lo mostró', soundHelp); return 'No llegó'; }
+      if (!other) return 'Llegó';
       if (link.role === 'owner' && !link.partner && settings) syncPair(settings, records); // acaba de entrar
-      if (other.sent) return 'Enviado a los dos';
+      if (other.sent && got.other) return 'Llegó a los dos';
+      if (other.sent) { notice(`A ti sí te llegó, a ${other.name} todavía no`, `Puede estar sin internet, con ahorro de batería o con una versión vieja de la app. Que ${other.name} la abra una vez y prueben de nuevo.`); return 'Solo a ti'; }
       notice('Solo te llegó a ti', `${other.name} no tiene los avisos activos. Tiene que abrir la app desde su inicio y activarlos.`);
       return 'Solo a ti';
     } catch (e) { notice('No se pudo enviar', pairMessage(e)); return ''; }

@@ -13,6 +13,19 @@ const standalone = webApp && (g.navigator.standalone === true || g.matchMedia?.(
 const android = webApp && /Android/.test(g.navigator.userAgent);
 export const device = iOS ? 'ios' : android ? 'android' : 'otro';
 export const phoneBrowser = iOS || android;
+/** Qué revisar cuando los avisos no llegan o no suenan. Una página web no puede saltarse el silencio. */
+export const soundSteps: [string, string][] = iOS ? [
+  ['Quita el silencio', 'Revisa el modo silencio y que no haya un modo de concentración activo a la hora de tu pastilla.'],
+  ['Permite sonidos', 'Ajustes → Notificaciones → Píldora: activa Sonidos, Pantalla bloqueada y Tiras.'],
+  ['Pon una alarma de respaldo', 'En silencio el aviso llega sin sonar. Una alarma del reloj sí suena.'],
+] : [
+  ['Quita el silencio', 'Con el teléfono en silencio y sin vibrar, el aviso llega pero no suena.'],
+  ['Apaga el ahorro de batería', 'O en Ajustes → Batería → Límites de uso en segundo plano, agrega Píldora y Chrome a las que nunca se suspenden.'],
+  ['Permite sonidos', 'Ajustes → Notificaciones → Píldora (o Chrome): que alerte con sonido, no en silencio.'],
+  ['Pon una alarma de respaldo', 'Una alarma del reloj suena aunque el teléfono esté en silencio.'],
+];
+export const soundHelp = soundSteps.map(([a, b]) => `• ${a}. ${b}`).join('\n\n');
+
 /** Abierta en el navegador, sin agregar a inicio. */
 export const inBrowser = webApp && !standalone;
 /** En iPhone los avisos solo existen desde la pantalla de inicio. */

@@ -37,6 +37,8 @@ self.addEventListener('push', (e) => {
     // Un solo aviso a la vista: el nuevo reemplaza a los anteriores.
     for (const n of await self.registration.getNotifications()) n.close();
     await self.registration.showNotification(m.title || 'Píldora al día', { body: m.body || '', icon: '/icon-192.png', vibrate: [400, 200, 400] });
+    // Confirma que sí se mostró: sin esto solo se sabe que salió.
+    if (m.seen) await fetch('/api', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'seen', n: m.seen }) }).catch(() => {});
     for (const c of await self.clients.matchAll({ type: 'window' })) c.postMessage('aviso');
   })());
 });
